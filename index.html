@@ -82,6 +82,8 @@
   .day-head-cell small{display:block;font-weight:500;font-size:11px;color:var(--muted);margin-top:2px}
   .day-head-cell.today{background:linear-gradient(180deg,var(--accent-soft),rgba(255,255,255,.2))}
   .day-head-cell.today small{color:var(--accent);font-weight:700}
+  .lane-legend{display:flex;justify-content:space-between;padding:0 10px;margin-top:3px;font-size:9.5px;font-weight:600;color:#9aa5b8;line-height:1.1}
+  .lane-mid{position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed rgba(120,134,161,.24);pointer-events:none;z-index:1}
   .today-pill{display:inline-block;margin-left:4px;padding:0 5px;font-size:10px;border-radius:99px;background:var(--accent);color:#fff;vertical-align:middle}
   .canvas{position:relative;display:grid}
   .axis{position:relative;background:#fbfcff;border-right:1px solid var(--line)}
@@ -350,7 +352,7 @@
         <div class="field"><label>学期范围</label><select id="fTerms"><option value="both">春夏通用</option><option value="秋">仅秋学期</option><option value="冬">仅冬学期</option><option value="春">仅春学期</option><option value="夏">仅夏学期</option><option value="all4">四季通用</option></select></div>
         <div class="field"><label>开始时间</label><input type="time" id="fStart" min="07:00" max="23:30" step="900" required></div>
         <div class="field"><label>结束时间</label><input type="time" id="fEnd" min="07:00" max="23:30" step="900" required></div>
-        <div class="field"><label>周次规律</label><select id="fWeeks"><option value="all">每周</option><option value="odd">仅单周</option><option value="even">仅双周</option></select></div>
+        <div class="field"><label>周次规律</label><select id="fWeeks"><option value="all">每周</option><option value="odd">单周</option><option value="even">双周</option></select></div>
         <div class="field"><label id="roomLabel">地点（可选）</label><input type="text" id="fRoom"></div>
         <div class="field full" id="teacherField" style="display:none"><label>教师</label><input type="text" id="fTeacher"></div>
         <div class="field full"><label>备注（可选）</label><textarea id="fNote" placeholder="准备材料、提醒事项等"></textarea></div>
@@ -757,7 +759,7 @@ function renderWeek(){
     const dObj = monday ? addDays(monday, d-1) : null;
     const dateStr = dObj ? fmtShort(dObj) : DAYS[d-1];
     const isToday = dObj && toDateStr(dObj) === todayS;
-    html += `<div class="day-head-cell ${isToday?'today':''}">${DAYS[d-1]}${isToday?'<span class="today-pill">今天</span>':''}<small>${dateStr}</small></div>`;
+    html += `<div class="day-head-cell ${isToday?'today':''}">${DAYS[d-1]}${isToday?'<span class="today-pill">今天</span>':''}<small>${dateStr}</small><div class="lane-legend"><span>单周</span><span>双周</span></div></div>`;
   });
   html += `</div><div class="canvas" style="grid-template-columns:${colsTemplate}">`;
 
@@ -773,7 +775,7 @@ function renderWeek(){
   const canEd = canEditNow();
 
   days.forEach(day=>{
-    html += `<div class="day-col ${canEd?'editable':''}" data-day="${day}" style="height:${TOTAL_H}px">`;
+    html += `<div class="day-col ${canEd?'editable':''}" data-day="${day}" style="height:${TOTAL_H}px"><div class="lane-mid"></div>`;
     for(let m=START_MIN; m<=END_MIN; m+=30){
       const cls = (m % 60 === 0 || m === START_MIN || m === END_MIN) ? "hour" : "half";
       const border = (m === START_MIN || m === END_MIN) ? "border-top:2px solid #d5deee" : "";
@@ -796,7 +798,8 @@ function renderWeek(){
         if(session.weeks === "odd") badges.push("单周");
         if(session.weeks === "even") badges.push("双周");
         if(session.weekText) badges.push(session.weekText);
-        html += `<div class="block c-${course.color}" data-kind="course" data-cid="${course.id}" data-sid="${session.id}" style="top:${top}px;height:${h}px">
+        const laneStyle = session.weeks === "odd" ? "left:3px;width:calc(50% - 4.5px);right:auto;" : (session.weeks === "even" ? "left:calc(50% + 1.5px);width:calc(50% - 4.5px);right:auto;" : "left:3px;right:3px;width:auto;");
+        html += `<div class="block c-${course.color}" data-kind="course" data-cid="${course.id}" data-sid="${session.id}" style="${laneStyle}top:${top}px;height:${h}px">
           <span class="b-time">${escapeHtml(session.start)}–${escapeHtml(session.end)}</span>
           <span class="b-name">${escapeHtml(course.name)}</span>
           ${h>=64 ? `<span class="b-meta">${escapeHtml(course.teacher||"")}</span>` : ""}
@@ -816,10 +819,13 @@ function renderWeek(){
       if(em <= sm) return;
       const top = minToY(sm) + 2;
       const h = Math.max(22, minToY(em) - minToY(sm) - 4);
-      html += `<div class="block e-${ev.color||'amber'}" data-kind="event" data-eid="${ev.id}" style="top:${top}px;height:${h}px">
+      const evLaneStyle = ev.weeks === "odd" ? "left:3px;width:calc(50% - 4.5px);right:auto;" : (ev.weeks === "even" ? "left:calc(50% + 1.5px);width:calc(50% - 4.5px);right:auto;" : "left:3px;right:3px;width:auto;");
+      const evBadges = ev.weeks === "odd" ? `<span class="tag">单周</span>` : (ev.weeks === "even" ? `<span class="tag">双周</span>` : "");
+      html += `<div class="block e-${ev.color||'amber'}" data-kind="event" data-eid="${ev.id}" style="${evLaneStyle}top:${top}px;height:${h}px">
         <span class="b-time">${escapeHtml(ev.start)}–${escapeHtml(ev.end)}</span>
         <span class="b-name">${escapeHtml(ev.title)}</span>
-        ${h>=56 && ev.location ? `<span class="b-meta">📍 ${escapeHtml(ev.location)}</span>` : ""}
+        ${h>=68 && ev.location ? `<span class="b-meta">📍 ${escapeHtml(ev.location)}</span>` : ""}
+        ${h>=48 ? `<span class="b-badges">${evBadges}</span>` : ""}
       </div>`;
     });
 
