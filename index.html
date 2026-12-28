@@ -513,21 +513,25 @@
     <h3>📥 导入新学期课表</h3>
     <div class="form-grid" style="margin-bottom:12px">
       <div class="field">
-        <label>导入到哪个学期</label>
-        <select id="icTerm"><option value="秋">秋学期</option><option value="冬">冬学期</option><option value="春">春学期</option><option value="夏">夏学期</option></select>
+        <label>学期处理方式</label>
+        <select id="icTerm"><option value="auto">自动识别表格中的秋 / 冬 / 春 / 夏（推荐）</option><option value="秋">只导入并归到秋学期</option><option value="冬">只导入并归到冬学期</option><option value="春">只导入并归到春学期</option><option value="夏">只导入并归到夏学期</option></select>
       </div>
       <div class="field" style="justify-content:flex-end">
-        <label>从文件导入（教务系统导出的 Excel / CSV）</label>
-        <div style="display:flex;gap:8px;align-items:center">
-          <button type="button" class="btn sm primary" id="icPickFileBtn">选择 Excel / CSV 文件</button>
-          <input type="file" id="icFile" accept=".xlsx,.xls,.csv,.txt" hidden>
+        <label>从文件导入（教务 Excel / CSV / 课表图片）</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="btn sm primary" id="icPickFileBtn">选择 Excel / CSV / 图片</button>
+          <input type="file" id="icFile" accept=".xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg,.webp,.bmp" hidden>
           <span style="font-size:12px;color:var(--muted)" id="icFileName">未选择文件</span>
         </div>
       </div>
     </div>
+    <div id="icImageWrap" hidden style="margin:-4px 0 12px">
+      <img id="icImagePreview" alt="课表图片预览" style="max-width:100%;max-height:220px;border:1px solid var(--line);border-radius:12px;display:block">
+      <div style="font-size:12px;color:var(--muted);margin-top:6px">图片会先在本机识别文字；识别后请在下方文本框核对，再解析预览。</div>
+    </div>
     <div class="field">
       <label>课表内容（可直接粘贴教务系统网页上复制的课表表格，或 Excel 复制区域 / 逐行文字）</label>
-      <div class="import-hint">支持：① 在教务系统“学生课表查询”页面框选课表后 Ctrl+C 复制，直接 Ctrl+V 粘贴到下面；② 粘贴 Excel 表格区域；③ 逐行简写，如 <code>食品化学，周三，1-4节，1-8周单周，张辉，紫金港西2-214</code>。导入的课程默认归到上方选择的学期。</div>
+      <div class="import-hint">支持：① 教务系统导出的 Excel 清单（含“学期”列时会自动拆分秋冬/春夏）；② 在教务系统“学生课表查询”页面复制表格后 Ctrl+V；③ 选择课表截图自动 OCR；④ 逐行简写，如 <code>食品化学，周三，1-4节，1-8周单周，张辉，紫金港西2-214</code>。选择“自动识别”时，会按表格里的学期字段分别导入。</div>
       <textarea id="icText" placeholder="把课表粘贴到这里……"></textarea>
     </div>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
@@ -542,14 +546,14 @@
         <label style="display:flex;align-items:center;gap:6px;font-size:12.5px">
           导入方式
           <select id="icMode" style="padding:5px 8px">
-            <option value="merge">追加 / 合并到该学期（保留已有课程）</option>
-            <option value="replace_term">替换该学期全部旧课（不影响其它学期）</option>
+            <option value="merge">追加 / 合并到识别出的学期（保留已有课程）</option>
+            <option value="replace_term">替换本次识别学期的旧课（不影响其它学期）</option>
           </select>
         </label>
       </div>
       <div class="preview-scroll">
         <table class="preview-table">
-          <thead><tr><th>课程名称</th><th>星期</th><th>时间 / 节次</th><th>周次</th><th>教师</th><th>教室</th></tr></thead>
+          <thead><tr><th>课程名称</th><th>学期</th><th>星期</th><th>时间 / 节次</th><th>周次</th><th>教师</th><th>教室</th></tr></thead>
           <tbody id="icPreviewBody"></tbody>
         </table>
       </div>
@@ -1067,7 +1071,8 @@ let lastNativeWidgetJson = "";
 function syncToNativeWidget(){
   try{
     if(window.AndroidNative && typeof window.AndroidNative.syncWidgetData === "function"){
-      const payload = JSON.stringify({ term: ui.term, courses: data.courses || [], tasks: data.tasks || [] });
+      const widgetTerms = inferCurrentTerms();
+      const payload = JSON.stringify({ term: widgetTerms[0], terms: widgetTerms, courses: data.courses || [], tasks: data.tasks || [] });
       if(payload !== lastNativeWidgetJson){
         lastNativeWidgetJson = payload;
         window.AndroidNative.syncWidgetData(payload);
@@ -1270,6 +1275,47 @@ function dayFromText(s){
   }
   return null;
 }
+function normalizeScheduleText(text){
+  let s = String(text || "").replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
+  s = s.replace(/([\u4e00-\u9fa5]) +(?=[A-Za-z0-9])/g, "$1");
+  s = s.replace(/([A-Za-z0-9]) +(?=[\u4e00-\u9fa5])/g, "$1");
+  s = s.replace(/(第\s*\d{1,2}(?:\s*[,，、]\s*\d{1,2})+)\s*节/g, m => m.replace(/[,，]/g, "、"));
+  s = s.replace(/第\s+/g, "第").replace(/\s+节/g, "节");
+  s = s.replace(/(周)\s+(?=[一二三四五六日天1-7])/g, "$1");
+  return s;
+}
+const TERM_ORDER = ["秋","冬","春","夏"];
+function normalizeTerms(raw, fallback){
+  const s = String(raw || "");
+  const found = [];
+  const push = t => { if(t && !found.includes(t)) found.push(t); };
+  if(/秋冬|秋\s*[、,，/／和与~～-]\s*冬/.test(s)){ push("秋"); push("冬"); }
+  if(/春夏|春\s*[、,，/／和与~～-]\s*夏/.test(s)){ push("春"); push("夏"); }
+  TERM_ORDER.forEach(t => {
+    if(new RegExp(t + "(?:学期|季)?").test(s)) push(t);
+  });
+  if(/全年|四季|所有学期|一学年|学年/.test(s) && !found.length) TERM_ORDER.forEach(push);
+  if(found.length) return found;
+  return Array.isArray(fallback) ? [...fallback] : (fallback ? [fallback] : []);
+}
+function inferCurrentTerms(date){
+  const d = date || new Date();
+  const m = d.getMonth() + 1;
+  if(m === 9 || m === 10) return ["秋"];
+  if(m === 11 || m === 12 || m === 1 || m === 2) return ["冬"];
+  if(m === 3 || m === 4 || m === 5) return ["春"];
+  return ["夏"];
+}
+function inferTermsFromText(text, fallbackTerm){
+  const t = String(text || "");
+  const explicit = t.match(/秋冬|春夏|秋学期|冬学期|春学期|夏学期|秋季|冬季|春季|夏季/);
+  if(explicit) return normalizeTerms(explicit[0], []);
+  if(fallbackTerm && fallbackTerm !== "auto") return [fallbackTerm];
+  return inferCurrentTerms();
+}
+function termLabel(terms){
+  return (Array.isArray(terms) ? terms : [terms]).filter(Boolean).map(t => t + "学期").join("、");
+}
 function extractTimeSpec(text, rowFallbackIdx, allowBare){
   if(!text) return null;
   const t = String(text);
@@ -1278,6 +1324,10 @@ function extractTimeSpec(text, rowFallbackIdx, allowBare){
   const allTimes = t.match(/\d{1,2}:\d{2}/g) || [];
   if(allTimes.length >= 2 && timeToMin(allTimes[1]) > timeToMin(allTimes[0]) && timeToMin(allTimes[1]) - timeToMin(allTimes[0]) <= 300){
     return { start: allTimes[0].padStart(5,"0"), end: allTimes[1].padStart(5,"0") };
+  }
+  const periodGroups = parsePeriodGroups(t);
+  if(periodGroups.length){
+    return { start: periodGroups[0].start, end: periodGroups[periodGroups.length - 1].end };
   }
   const pm = t.match(allowBare ? /第?\s*(\d{1,2})\s*[-–~—至]\s*(\d{1,2})\s*(?:节|大节)?/ : /第?\s*(\d{1,2})\s*[-–~—至]\s*(\d{1,2})\s*(?:节|大节)/);
   if(pm){ const a = Number(pm[1]), b = Number(pm[2]); if(a>=1 && b<=14 && b>=a) return periodRangeToTimes(a, b); }
@@ -1292,13 +1342,112 @@ function extractTimeSpec(text, rowFallbackIdx, allowBare){
 function parseWeeksAndRange(text){
   const t = String(text || "");
   let weeks = "all";
-  if(/单\s*周|[（(]\s*单\s*[）)]/.test(t)) weeks = "odd";
-  else if(/双\s*周|[（(]\s*双\s*[）)]/.test(t)) weeks = "even";
+  if(/单\s*周|[（({\[]\s*单\s*周?\s*[）)}\]]/.test(t)) weeks = "odd";
+  else if(/双\s*周|[（({\[]\s*双\s*周?\s*[）)}\]]/.test(t)) weeks = "even";
   let weekText = "";
-  const m = t.match(/(\d{1,2})\s*[-–~—至]\s*(\d{1,2})\s*周/) || t.match(/(\d{1,2})\s*[-–~—至]\s*(\d{1,2})(?=\s*[（(]\s*[单双]\s*[）)])/) || t.match(/第\s*(\d{1,2})\s*[-–~—至]\s*(\d{1,2})\s*周/);
+  const m = t.match(/(\d{1,2})\s*[-–~—至]\s*(\d{1,2})\s*周/) || t.match(/(\d{1,2})\s*[-–~—至]\s*(\d{1,2})(?=\s*[（({\[]\s*[单双]\s*[）)}\]])/) || t.match(/第\s*(\d{1,2})\s*[-–~—至]\s*(\d{1,2})\s*周/);
   if(m) weekText = `${Number(m[1])}-${Number(m[2])}周`;
   else { const sm = t.match(/(?:周次\s*[:：]\s*)?(\d{1,2})\s*周/); if(sm && !/星期|周[一二三四五六日天]/.test(t.slice(Math.max(0, sm.index-3), sm.index+3))) weekText = `${Number(sm[1])}周`; }
   return { weeks, weekText };
+}
+function parsePeriodGroups(text){
+  const t = String(text || "");
+  const m = t.match(/第\s*([0-9０-９,，、\-\–~—至\s]+?)\s*节/);
+  if(!m) return [];
+  const normalized = m[1].replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+  const nums = [];
+  normalized.split(/[,，、]/).map(s => s.trim()).filter(Boolean).forEach(part => {
+    const range = part.match(/(\d{1,2})\s*[-–~—至]\s*(\d{1,2})/);
+    if(range){
+      const a = Number(range[1]), b = Number(range[2]);
+      if(a >= 1 && b <= 14 && b >= a) for(let n=a;n<=b;n++) nums.push(n);
+    }else if(/^\d{1,2}$/.test(part)){
+      const n = Number(part);
+      if(n >= 1 && n <= 14) nums.push(n);
+    }
+  });
+  const uniq = [...new Set(nums)].sort((a,b) => a-b);
+  const groups = [];
+  let start = null, prev = null;
+  uniq.forEach(n => {
+    if(start === null){ start = prev = n; }
+    else if(n === prev + 1){ prev = n; }
+    else { groups.push([start, prev]); start = prev = n; }
+  });
+  if(start !== null) groups.push([start, prev]);
+  return groups.map(([a,b]) => ({ start: periodRangeToTimes(a,b).start, end: periodRangeToTimes(a,b).end, periodStart:a, periodEnd:b }));
+}
+function splitSemicolonSegments(text){
+  return String(text || "").split(/[;；\n\r]+/).map(s => s.trim()).filter(Boolean);
+}
+function parseScheduleTimeField(timeText, roomText, terms, fallbackWeekText){
+  const timeSegs = splitSemicolonSegments(timeText);
+  const roomSegs = splitSemicolonSegments(roomText);
+  const rooms = roomSegs.length ? roomSegs : (roomText && roomText.trim() ? [roomText.trim()] : []);
+  const sessions = [];
+  timeSegs.forEach((seg, idx) => {
+    const day = dayFromText(seg);
+    if(!day) return;
+    const weekInfo = parseWeeksAndRange(seg + " " + (fallbackWeekText || ""));
+    const room = rooms.length === timeSegs.length ? (rooms[idx] || "") : (rooms.length === 1 ? rooms[0] : "");
+    const periodGroups = parsePeriodGroups(seg);
+    if(periodGroups.length){
+      periodGroups.forEach(pg => {
+        sessions.push({ day, start:pg.start, end:pg.end, weeks:weekInfo.weeks, weekText:weekInfo.weekText || fallbackWeekText || "", room, terms:[...terms] });
+      });
+    }else{
+      const times = extractTimeSpec(seg, null, true);
+      if(times) sessions.push({ day, start:times.start, end:times.end, weeks:weekInfo.weeks, weekText:weekInfo.weekText || fallbackWeekText || "", room, terms:[...terms] });
+    }
+  });
+  return sessions;
+}
+function findEducationalColumns(header){
+  const aliases = {
+    code:["课程代码","课程号","课程编号","课号"],
+    name:["课程名称","课程名","课程"],
+    teacher:["教师姓名","授课教师","任课教师","教师"],
+    term:["学期","开课学期","学期范围"],
+    time:["上课时间","上课节次","上课时间地点","时间","节次"],
+    room:["上课地点","上课教室","上课地点/教室","地点","教室"],
+    week:["周次","上课周次","周次范围"]
+  };
+  const norm = s => String(s || "").replace(/\s+/g,"").replace(/[（(].*?[）)]/g,"");
+  const cols = {};
+  Object.keys(aliases).forEach(key => {
+    const names = aliases[key].map(norm);
+    let exact = -1, fuzzy = -1;
+    header.forEach((h, idx) => {
+      const hv = norm(h);
+      if(names.some(a => hv === a)) exact = idx;
+      if(fuzzy < 0 && names.some(a => hv.includes(a))) fuzzy = idx;
+    });
+    cols[key] = exact >= 0 ? exact : fuzzy;
+  });
+  return cols;
+}
+function parseEducationalListRows(grid, globalTerms, targetTerm){
+  const headerIdx = grid.findIndex(r => r.some(c => /课程名称|课程名/.test(c)) && r.some(c => /上课时间|上课节次|节次|时间/.test(c)));
+  if(headerIdx < 0) return null;
+  const cols = findEducationalColumns(grid[headerIdx]);
+  if(cols.name < 0 || cols.time < 0) return null;
+  const items = [];
+  for(let ri=headerIdx+1; ri<grid.length; ri++){
+    const row = grid[ri] || [];
+    const get = key => cols[key] >= 0 ? String(row[cols[key]] || "").trim() : "";
+    const name = get("name").replace(/^\d+\s*[\.、]\s*/,"").trim();
+    if(!name || /^课程名称$/.test(name)) continue;
+    let rowTerms = cols.term >= 0 ? normalizeTerms(get("term"), globalTerms) : [...globalTerms];
+    if(targetTerm && targetTerm !== "auto") rowTerms = rowTerms.includes(targetTerm) ? [targetTerm] : [];
+    if(!rowTerms.length) continue;
+    const sessions = parseScheduleTimeField(get("time"), get("room"), rowTerms, get("week"));
+    sessions.forEach(s => items.push(Object.assign({
+      name,
+      code:get("code"),
+      teacher:get("teacher")
+    }, s)));
+  }
+  return items;
 }
 function parseDelimitedTable(text){
   const sample = text.split(/\r?\n/).filter(l=>l.trim()).slice(0,4).join("\n");
@@ -1339,7 +1488,7 @@ function splitCourseChunks(cellText){
   if(cur.length) chunks.push(cur.join("\n"));
   return chunks;
 }
-function parseCourseChunk(chunkText, day, defTimes, targetTerm){
+function parseCourseChunk(chunkText, day, defTimes, targetTerm, globalTerms){
   const t = String(chunkText||"").replace(/\u00a0/g," ").trim();
   if(!t) return null;
   const inlineTimes = extractTimeSpec(t, null, false);
@@ -1385,18 +1534,24 @@ function parseCourseChunk(chunkText, day, defTimes, targetTerm){
   }
 
   const codeMatch = t.match(/[A-Z]{3,}\d{3,}[A-Z]?\b/);
-  const terms = /(春夏学期|春、夏)/.test(t) && (targetTerm==="春"||targetTerm==="夏") ? ["春","夏"] : [targetTerm];
+  const termMatch = t.match(/秋冬|春夏|秋学期|冬学期|春学期|夏学期|秋季|冬季|春季|夏季/);
+  const explicitTerms = termMatch ? normalizeTerms(termMatch[0], []) : [];
+  const terms = explicitTerms.length ? explicitTerms : ((globalTerms && globalTerms.length) ? [...globalTerms] : [targetTerm]);
   return { name, teacher, room, day: Number(day), start: times.start, end: times.end, weeks, weekText, terms, code: codeMatch ? codeMatch[0] : "" };
 }
-function parseLineEntry(line, targetTerm){
+function parseLineEntry(line, targetTerm, globalTerms){
   const day = dayFromText(line);
   if(!day) return null;
   const times = extractTimeSpec(line, null, true);
   if(!times) return null;
   const fields = line.split(/[,，;；\t|]/).map(s=>s.trim()).filter(Boolean);
   let name = "";
-  if(fields.length >= 2){
-    name = fields.find(f => !dayFromText(f) && !/节|\d{1,2}:\d{2}|周次|单周|双周|每周|\d+\s*[-–~]\s*\d+\s*周/.test(f) && !/^(?:教师|教室|地点)/.test(f)) || "";
+  const dayMatch = line.match(/(?:星期|周)\s*[一二三四五六日天1-7]/);
+  if(dayMatch && dayMatch.index > 0){
+    name = line.slice(0, dayMatch.index).replace(/[\s\d、,，.第节]+/g, "").trim();
+  }
+  if(!name && fields.length >= 2){
+    name = fields.find(f => !dayFromText(f) && !/\d/.test(f) && !/节|周次|单周|双周|每周|^(?:教师|教室|地点)/.test(f)) || "";
   }
   if(!name){
     let rest = line;
@@ -1416,18 +1571,55 @@ function parseLineEntry(line, targetTerm){
     if(/紫金港|玉泉|楼|室|\d+-\d+/.test(f) && !teacher) { if(/楼|室|紫金港|-\d+/.test(f)) room = f; }
     else if(/教师/.test(f)) teacher = f.replace(/^教师\s*[:：]\s*/,"");
   });
-  if(!room){ const rm = line.match(/(?:教室|地点)\s*[:：]\s*([^，,;；\n]+)/); if(rm) room = rm[1].trim(); }
+  if(!room){
+    const rm = line.match(/(?:教室|地点)\s*[:：]\s*([^，,;；\n]+)/);
+    if(rm) room = rm[1].trim();
+  }
+  if(!room){
+    const campusIdx = line.search(/紫\s*金\s*港|玉\s*泉|西\s*溪|华\s*家\s*池|之\s*江|海\s*宁|舟\s*山/);
+    if(campusIdx >= 0){
+      room = line.slice(campusIdx).split(/\s{2,}|[;；]/)[0].replace(/\s+/g, "").replace(/[，,。]+$/, "");
+    }
+  }
+  if(!room){
+    const roomMatch = line.match(/([A-Za-z0-9\u4e00-\u9fa5]+(?:楼|实验中心|化学实验中心|游泳馆|风雨操场|体育馆|中心|馆|场)[A-Za-z0-9\-]*)/);
+    if(roomMatch) room = roomMatch[1].replace(/\s+/g, "");
+  }
   if(!teacher){ const tm = line.match(/教师\s*[:：]\s*([^，,;；\n]+)/); if(tm) teacher = tm[1].trim(); }
-  return { name, teacher, room, day, start: times.start, end: times.end, weeks, weekText, terms:[targetTerm], code:"" };
+  if(!teacher){
+    const compactLine = line.replace(/\s+/g, "");
+    const afterWeek = compactLine.match(/(?:\d{1,2}\s*[-–~—至]\s*\d{1,2}\s*周|[单双]周)([\u4e00-\u9fa5·]{2,5})(?=紫金港|玉泉|西溪|华家池|$)/);
+    if(afterWeek) teacher = afterWeek[1];
+  }
+  if(!teacher){
+    const stopWords = /周|节|楼|室|馆|场|中心|学期|大学|学院|化学|物理|数学|英语|体育|实验|课程|紫金港|玉泉|西溪|华家池/;
+    const token = line.split(/\s+/).find(t => /^[\u4e00-\u9fa5·]{2,5}$/.test(t) && t !== name && !stopWords.test(t));
+    if(token) teacher = token;
+  }
+  const termMatch = line.match(/秋冬|春夏|秋学期|冬学期|春学期|夏学期|秋季|冬季|春季|夏季/);
+  const explicitTerms = termMatch ? normalizeTerms(termMatch[0], []) : [];
+  const terms = explicitTerms.length ? explicitTerms : ((globalTerms && globalTerms.length) ? [...globalTerms] : [targetTerm]);
+  return { name, teacher, room, day, start: times.start, end: times.end, weeks, weekText, terms, code:"" };
 }
 function parseTimetableToPreview(text, targetTerm){
   const items = []; const warnings = [];
-  const clean = String(text||"").replace(/^\uFEFF/,"").trim();
+  const clean = normalizeScheduleText(String(text||"").replace(/^\uFEFF/,"")).trim();
   if(!clean) return { items, warnings:["内容为空，请先粘贴课表或选择文件"] };
 
+  const effectiveTerm = (!targetTerm || targetTerm === "auto") ? inferCurrentTerms()[0] : targetTerm;
+  const globalTerms = inferTermsFromText(clean, effectiveTerm);
   const grid = parseDelimitedTable(clean);
   let gridConsumed = false;
+
   if(grid && grid.length >= 2){
+    const listItems = parseEducationalListRows(grid, globalTerms, targetTerm);
+    if(listItems && listItems.length){
+      gridConsumed = true;
+      items.push(...listItems);
+    }
+  }
+
+  if(!gridConsumed && grid && grid.length >= 2){
     const headerRowIdx = grid.findIndex(r => r.filter(c => dayFromText(c)).length >= 2);
     if(headerRowIdx >= 0){
       gridConsumed = true;
@@ -1448,7 +1640,7 @@ function parseTimetableToPreview(text, targetTerm){
           if(!cell || /^[-—–]+$/.test(cell)) return;
           const chunks = splitCourseChunks(cell);
           chunks.forEach(ch=>{
-            const item = parseCourseChunk(ch, dc.day, defTimes, targetTerm);
+            const item = parseCourseChunk(ch, dc.day, defTimes, effectiveTerm, globalTerms);
             if(item) items.push(item);
           });
         });
@@ -1456,11 +1648,24 @@ function parseTimetableToPreview(text, targetTerm){
     }
   }
   if(!gridConsumed || items.length === 0){
-    const lines = clean.split(/\r?\n/).map(s=>s.trim()).filter(s=>s && !/^(?:课程名称|课程名|节次)\b/.test(s) && dayFromText(s));
-    lines.forEach(l=>{
-      const item = parseLineEntry(l, targetTerm);
+    const rawLines = clean.split(/\r?\n/).map(s=>s.trim()).filter(s=>s && !/^(?:课程名称|课程名|节次)\b/.test(s));
+    const mergedLines = [];
+    rawLines.forEach(line => {
+      const hasSchedule = dayFromText(line) && extractTimeSpec(line, null, true);
+      const isMetadata = /周次|\d{1,2}\s*[-–~—至]\s*\d{1,2}\s*周|单\s*周|双\s*周|教师|教室|地点|紫金港|玉泉|西溪|华家池|楼|室|馆|中心/.test(line);
+      if(!hasSchedule && isMetadata && mergedLines.length){
+        mergedLines[mergedLines.length - 1] += " " + line;
+      }else{
+        mergedLines.push(line);
+      }
+    });
+    mergedLines.filter(l => dayFromText(l)).forEach(l=>{
+      const item = parseLineEntry(l, effectiveTerm, globalTerms);
       if(item) items.push(item);
     });
+  }
+  if(!items.length){
+    warnings.push("未识别到课程时间。若是教务 Excel 清单，请确认包含“课程名称、学期、上课时间、上课地点”列；若是截图，建议先核对 OCR 文本。");
   }
   return { items, warnings };
 }
@@ -1476,30 +1681,39 @@ function groupImportItems(items, targetTerm){
     const c = byName.get(key);
     if(!c.teacher && it.teacher) c.teacher = it.teacher;
     if(!c.code && it.code) c.code = it.code;
+    const terms = it.terms && it.terms.length ? it.terms : (targetTerm && targetTerm !== "auto" ? [targetTerm] : inferCurrentTerms());
     const dup = c.sessions.some(s => s.day===it.day && s.start===it.start && s.end===it.end && (s.weeks||"all")===(it.weeks||"all"));
     if(!dup){
-      c.sessions.push({ id: uid("s"), day:it.day, start:it.start, end:it.end, terms:[...(it.terms && it.terms.length ? it.terms : [targetTerm])], weeks:it.weeks||"all", weekText:it.weekText||"", room:it.room||"" });
+      c.sessions.push({ id: uid("s"), day:it.day, start:it.start, end:it.end, terms:[...terms], weeks:it.weeks||"all", weekText:it.weekText||"", room:it.room||"" });
+    }else{
+      const old = c.sessions.find(s => s.day===it.day && s.start===it.start && s.end===it.end && (s.weeks||"all")===(it.weeks||"all"));
+      old.terms = [...new Set([...(old.terms||[]), ...terms])];
+      if(!old.room && it.room) old.room = it.room;
+      if(!old.weekText && it.weekText) old.weekText = it.weekText;
     }
   });
   return Array.from(byName.values());
 }
 
 function runCourseImportParse(){
-  const term = document.getElementById("icTerm").value || ui.term;
+  const term = document.getElementById("icTerm").value || "auto";
   const { items, warnings } = parseTimetableToPreview(document.getElementById("icText").value, term);
   const courses = groupImportItems(items, term);
-  importParsed = { courses, sessionCount: courses.reduce((n,c)=>n+c.sessions.length,0), term };
+  const parsedTerms = [...new Set(items.flatMap(it => it.terms || []))];
+  importParsed = { courses, sessionCount: courses.reduce((n,c)=>n+c.sessions.length,0), term, terms: parsedTerms };
   const box = document.getElementById("icPreviewBox");
   const body = document.getElementById("icPreviewBody");
-  document.getElementById("icSummary").textContent = `共识别 ${courses.length} 门课、${importParsed.sessionCount} 个上课时段（目标：${term}学期）`;
+  const termText = term === "auto" ? (parsedTerms.length ? termLabel(parsedTerms) : "自动识别") : termLabel([term]);
+  document.getElementById("icSummary").textContent = `共识别 ${courses.length} 门课、${importParsed.sessionCount} 个上课时段（学期：${termText}）`;
   if(!items.length){
-    body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:18px">暂时没有识别出课程。请确认粘贴内容里包含“周一/星期一”和“1-2节”或时间段（如 08:00-09:35），或参考上方逐行简写格式。</td></tr>`;
+    body.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px">暂时没有识别出课程。请确认粘贴内容里包含“周一/星期一”和“1-2节”或时间段（如 08:00-09:35），或参考上方逐行简写格式。</td></tr>`;
     document.getElementById("icConfirmBtn").disabled = true;
   }else{
     body.innerHTML = courses.map(c => c.sessions.map(s => `<tr>
       <td style="font-weight:700">${escapeHtml(c.name)}</td>
+      <td style="white-space:nowrap">${escapeHtml(termLabel(s.terms))}</td>
       <td>${DAYS[s.day-1]||""}</td>
-      <td>${s.start}–${s.end}</td>
+      <td style="white-space:nowrap">${s.start}–${s.end}</td>
       <td>${s.weeks==="odd"?"单周":s.weeks==="even"?"双周":"每周"}${s.weekText?`<br><small style="color:var(--muted)">${escapeHtml(s.weekText)}</small>`:""}</td>
       <td>${escapeHtml(c.teacher||"")}</td>
       <td>${escapeHtml(s.room||"")}</td>
@@ -1511,6 +1725,14 @@ function runCourseImportParse(){
   box.hidden = false;
 }
 
+function resetCourseImportImage(){
+  const wrap = document.getElementById("icImageWrap");
+  const img = document.getElementById("icImagePreview");
+  if(img && img.src && img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+  if(img) img.removeAttribute("src");
+  if(wrap) wrap.hidden = true;
+}
+
 function openImportCourseModal(){
   if(!canEditNow()){
     document.getElementById("pinInput").value = "";
@@ -1519,8 +1741,10 @@ function openImportCourseModal(){
     toast("请先输入主理人密码登录，再导入新学期课表");
     return;
   }
-  document.getElementById("icTerm").value = ["秋","冬","春","夏"].includes(ui.term) ? ui.term : "春";
+  document.getElementById("icTerm").value = "auto";
   document.getElementById("icMode").value = "merge";
+  document.getElementById("icFileName").textContent = "未选择文件";
+  resetCourseImportImage();
   importParsed = null;
   document.getElementById("icPreviewBox").hidden = true;
   document.getElementById("icConfirmBtn").disabled = true;
@@ -1530,24 +1754,25 @@ function openImportCourseModal(){
 function applyCourseImport(){
   if(!importParsed || !importParsed.courses.length){ toast("请先解析并确认有识别出课程"); return; }
   if(!canEditNow()){ toast("请先登录主理人"); return; }
-  const targetTerm = document.getElementById("icTerm").value || importParsed.term || "春";
+  const selectedTerm = document.getElementById("icTerm").value || importParsed.term || "auto";
+  const importTerms = selectedTerm === "auto"
+    ? [...new Set((importParsed.terms || []).length ? importParsed.terms : inferCurrentTerms())]
+    : [selectedTerm];
   const mode = document.getElementById("icMode").value;
 
   if(mode === "replace_term"){
     data.courses = data.courses.map(c=>{
       const rest = (c.sessions||[]).map(s=>{
         const ts = Array.isArray(s.terms) ? s.terms : ["春","夏"];
-        if(ts.includes(targetTerm)){
-          const nts = ts.filter(t => t !== targetTerm);
-          return nts.length ? Object.assign({}, s, {terms:nts}) : null;
-        }
-        return s;
+        const nts = ts.filter(t => !importTerms.includes(t));
+        return nts.length ? Object.assign({}, s, {terms:nts}) : null;
       }).filter(Boolean);
       return Object.assign({}, c, {sessions:rest});
     }).filter(c => c.sessions.length > 0);
   }
 
   let addedSessions = 0;
+  let mergedSessions = 0;
   importParsed.courses.forEach(nc=>{
     let exist = data.courses.find(c => c.name === nc.name);
     if(!exist){
@@ -1557,20 +1782,31 @@ function applyCourseImport(){
     if(!exist.teacher && nc.teacher) exist.teacher = nc.teacher;
     if(!exist.code && nc.code) exist.code = nc.code;
     nc.sessions.forEach(s=>{
-      const dup = exist.sessions.some(es => es.day===s.day && es.start===s.start && es.end===s.end && (es.weeks||"all")===s.weeks && (es.terms||[]).some(t => s.terms.includes(t)));
-      if(!dup){ exist.sessions.push(Object.assign({}, s, { id: uid("s"), terms:[...s.terms] })); addedSessions++; }
+      const dup = exist.sessions.find(es => es.day===s.day && es.start===s.start && es.end===s.end && (es.weeks||"all")===(s.weeks||"all"));
+      if(dup){
+        const before = (dup.terms||[]).length;
+        dup.terms = [...new Set([...(dup.terms||[]), ...s.terms])];
+        if(!dup.room && s.room) dup.room = s.room;
+        if(!dup.weekText && s.weekText) dup.weekText = s.weekText;
+        if(dup.terms.length > before) mergedSessions++;
+      }else{
+        exist.sessions.push(Object.assign({}, s, { id: uid("s"), terms:[...s.terms] }));
+        addedSessions++;
+      }
     });
   });
 
-  ui.term = targetTerm;
+  const currentTerms = inferCurrentTerms();
+  const preferredTerm = ui.term && ui.term !== "auto" ? ui.term : currentTerms[0];
+  ui.term = importTerms.includes(preferredTerm) ? preferredTerm : (importTerms.includes(currentTerms[0]) ? currentTerms[0] : importTerms[0]);
   if(!data.notes) data.notes = {};
-  if(typeof data.notes[targetTerm] !== "string") data.notes[targetTerm] = "";
+  importTerms.forEach(t => { if(typeof data.notes[t] !== "string") data.notes[t] = ""; });
   document.getElementById("importCourseModal").hidden = true;
   switchPage("week");
   renderAll();
   ui.dirty = true;
   pushToCloud();
-  toast(`已导入到${targetTerm}学期：新增 ${importParsed.courses.length} 门课程（新增 ${addedSessions} 个时段）`);
+  toast(`已导入${termLabel(importTerms)}：${importParsed.courses.length} 门课，新增 ${addedSessions} 个时段${mergedSessions ? `，合并 ${mergedSessions} 个学期归属` : ""}`);
 }
 
 let xlsxLoadingPromise = null;
@@ -1596,28 +1832,117 @@ function decodeTextBuffer(buf){
   try{ return new TextDecoder("utf-8", {fatal:true}).decode(buf); }
   catch(e){ try{ return new TextDecoder("gbk").decode(buf); }catch(e2){ return new TextDecoder("utf-8").decode(buf); } }
 }
+let tesseractLoadingPromise = null;
+function ensureTesseract(){
+  if(window.Tesseract) return Promise.resolve(window.Tesseract);
+  if(tesseractLoadingPromise) return tesseractLoadingPromise;
+  tesseractLoadingPromise = new Promise((resolve, reject)=>{
+    const urls = [
+      "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
+      "https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js"
+    ];
+    let i = 0;
+    const tryNext = ()=>{
+      if(i >= urls.length){ tesseractLoadingPromise = null; reject(new Error("图片识别组件加载失败，请检查网络后重试，或手动粘贴图片中的文字")); return; }
+      const s = document.createElement("script");
+      s.src = urls[i++];
+      s.onload = ()=> window.Tesseract ? resolve(window.Tesseract) : tryNext();
+      s.onerror = ()=>{ try{ s.remove(); }catch(e){} tryNext(); };
+      document.head.appendChild(s);
+    };
+    tryNext();
+  });
+  return tesseractLoadingPromise;
+}
+async function preprocessCourseImage(file){
+  const bitmap = await createImageBitmap(file).catch(()=>null);
+  const img = bitmap || await new Promise((resolve, reject)=>{
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = ()=>{ URL.revokeObjectURL(url); resolve(im); };
+    im.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error("图片读取失败")); };
+    im.src = url;
+  });
+  const w0 = img.width || img.naturalWidth;
+  const h0 = img.height || img.naturalHeight;
+  const scale = Math.max(1, Math.min(2.2, 1800 / Math.max(w0, h0)));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(w0 * scale);
+  canvas.height = Math.round(h0 * scale);
+  const ctx = canvas.getContext("2d", {willReadFrequently:true});
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  try{
+    const imageData = ctx.getImageData(0,0,canvas.width,canvas.height);
+    const d = imageData.data;
+    for(let i=0;i<d.length;i+=4){
+      const gray = d[i]*0.299 + d[i+1]*0.587 + d[i+2]*0.114;
+      const v = gray > 245 ? 255 : Math.min(255, Math.max(0, (gray - 128) * 1.12 + 128));
+      d[i] = d[i+1] = d[i+2] = v;
+    }
+    ctx.putImageData(imageData,0,0);
+  }catch(e){}
+  if(bitmap && bitmap.close) bitmap.close();
+  return canvas;
+}
+async function recognizeCourseImage(file, onProgress){
+  const Tesseract = await ensureTesseract();
+  const canvas = await preprocessCourseImage(file);
+  const worker = await Tesseract.createWorker(["chi_sim","eng"], 1, {
+    langPath: "https://cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0",
+    logger: m => {
+      if(m && m.status === "recognizing text" && typeof m.progress === "number") onProgress && onProgress(m.progress);
+    }
+  });
+  try{
+    const { data } = await worker.recognize(canvas);
+    return (data && data.text) || "";
+  }finally{
+    try{ await worker.terminate(); }catch(e){}
+  }
+}
 async function handleCourseFile(file){
   if(!file) return;
   const fn = document.getElementById("icFileName");
+  const isImage = file.type.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(file.name);
   fn.textContent = "正在读取：" + file.name;
-  toast("正在读取课表文件…");
+  toast(isImage ? "正在识别课表图片，首次使用需下载中文识别组件…" : "正在读取课表文件…");
   try{
-    const buf = await file.arrayBuffer();
     let text = "";
-    if(/\.(csv|txt)$/i.test(file.name)){
-      text = decodeTextBuffer(buf);
+    if(isImage){
+      resetCourseImportImage();
+      const preview = document.getElementById("icImagePreview");
+      const wrap = document.getElementById("icImageWrap");
+      const url = URL.createObjectURL(file);
+      preview.src = url;
+      wrap.hidden = false;
+      const recognized = await recognizeCourseImage(file, p => {
+        fn.textContent = `正在识别图片：${Math.round(p*100)}%`;
+      });
+      text = normalizeScheduleText(recognized.replace(/[ \t]+/g," ").replace(/\n{3,}/g,"\n\n").trim());
+      if(!text) throw new Error("没有从图片中识别出文字，请换更清晰的截图，或手动粘贴课表内容");
+      fn.textContent = "图片识别完成，请核对文本：" + file.name;
     }else{
-      const XLSX = await ensureXLSX();
-      const wb = XLSX.read(buf, {type:"array"});
-      const sheetName = wb.SheetNames.find(n => wb.Sheets[n]) || wb.SheetNames[0];
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {header:1, raw:false, defval:""});
-      text = rows.map(r => r.map(c => {
-        const s = String(c==null?"":c);
-        return /[\n\t"]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
-      }).join("\t")).join("\n");
+      const buf = await file.arrayBuffer();
+      if(/\.(csv|txt)$/i.test(file.name)){
+        text = decodeTextBuffer(buf);
+      }else{
+        const XLSX = await ensureXLSX();
+        const wb = XLSX.read(buf, {type:"array"});
+        const sheetNames = wb.SheetNames.filter(n => wb.Sheets[n]);
+        text = sheetNames.map(sheetName => {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {header:1, raw:false, defval:""});
+          const tsv = rows.map(r => r.map(c => {
+            const s = String(c==null?"":c);
+            return /[\n\t"]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+          }).join("\t")).join("\n");
+          return `# 工作表：${sheetName}\n${tsv}`;
+        }).join("\n\n");
+      }
+      fn.textContent = "已载入：" + file.name;
     }
     document.getElementById("icText").value = text;
-    fn.textContent = "已载入：" + file.name;
     runCourseImportParse();
   }catch(err){
     fn.textContent = "读取失败";
@@ -1629,7 +1954,17 @@ function bindCourseImportUI(){
   document.getElementById("openImportCourseBtn").addEventListener("click", openImportCourseModal);
   document.getElementById("icCancelBtn").addEventListener("click", ()=>{ document.getElementById("importCourseModal").hidden = true; });
   document.getElementById("icParseBtn").addEventListener("click", runCourseImportParse);
-  document.getElementById("icClearBtn").addEventListener("click", ()=>{ document.getElementById("icText").value = ""; document.getElementById("icFileName").textContent = "未选择文件"; runCourseImportParse(); document.getElementById("icPreviewBox").hidden = true; document.getElementById("icConfirmBtn").disabled = true; });
+  document.getElementById("icTerm").addEventListener("change", ()=>{
+    if(document.getElementById("icText").value.trim()) runCourseImportParse();
+  });
+  document.getElementById("icClearBtn").addEventListener("click", ()=>{
+    document.getElementById("icText").value = "";
+    document.getElementById("icFileName").textContent = "未选择文件";
+    resetCourseImportImage();
+    runCourseImportParse();
+    document.getElementById("icPreviewBox").hidden = true;
+    document.getElementById("icConfirmBtn").disabled = true;
+  });
   document.getElementById("icConfirmBtn").addEventListener("click", applyCourseImport);
   document.getElementById("icPickFileBtn").addEventListener("click", ()=>document.getElementById("icFile").click());
   document.getElementById("icFile").addEventListener("change", e=>{ handleCourseFile(e.target.files && e.target.files[0]); e.target.value = ""; });
