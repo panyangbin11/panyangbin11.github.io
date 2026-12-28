@@ -223,7 +223,11 @@
     .avatar{width:44px;height:44px;font-size:24px;border-radius:13px}
     .top-right{width:100%;align-items:flex-start}.top-actions{width:100%;gap:6px}
     .nav-tab{padding:8px 12px;font-size:12.5px;flex:1}
-    .toolbar{padding:10px;gap:8px 10px}
+    .toolbar{padding:10px;gap:8px 10px;display:flex;flex-direction:column;align-items:stretch}
+    .toolbar .group{width:100%;gap:8px}
+    #dayViewSel{display:none}
+    #weekStart{flex:1;min-width:130px;max-width:180px}
+    #printBtn{display:none}
     .board{min-width:680px}
     .board.single-day{min-width:0}
     .board-wrap{min-height:420px;max-height:calc(100vh - 230px);border-radius:14px}
@@ -286,8 +290,8 @@
       <div class="group">
         <span class="lbl">视图</span>
         <select id="dayViewSel"><option value="0">整周视图</option><option value="1">只看周一</option><option value="2">只看周二</option><option value="3">只看周三</option><option value="4">只看周四</option><option value="5">只看周五</option><option value="6">只看周六</option><option value="7">只看周日</option></select>
+        <span class="lbl" title="填入该周任意一天的日期会自动换算为该周周一">周起始日</span>
         <input type="date" id="weekStart" title="选择某一周任意一天的日期，表头自动显示该周周一到周日日期并高亮今天">
-        <span class="lbl" style="font-weight:500" title="填入该周任意一天的日期会自动换算为该周周一">周起始日</span>
       </div>
       <div class="group" id="editToolbar" style="display:none">
         <button class="btn primary sm" id="addEventBtn">＋ 个人安排</button>
@@ -561,13 +565,17 @@
 
 <div class="modal-mask" id="installHelpModal" hidden>
   <div class="modal" style="width:min(520px,100%)">
-    <h3>📲 添加到手机主屏幕，像 App 一样打开</h3>
+    <h3>📲 放到手机桌面，像 App 一样点开</h3>
     <div style="font-size:13.5px;line-height:1.85;color:var(--ink)">
-      <p style="margin:0 0 10px;padding:12px 14px;border-radius:12px;background:var(--accent-soft)"><strong>🍎 iPhone / iPad（用 Safari 浏览器）</strong><br>1. 用 Safari 打开本页地址（<code>panyangbin11.github.io</code>）<br>2. 点底部工具栏中间的「分享」图标（方框向上箭头）<br>3. 向下滑找到「<strong>添加到主屏幕</strong>」并点「添加」</p>
-      <p style="margin:0 0 10px;padding:12px 14px;border-radius:12px;background:#f4f6fb"><strong>🤖 安卓手机（用 Chrome 或 Edge 浏览器）</strong><br>1. 用浏览器打开本页地址<br>2. 点右上角菜单「⋮」<br>3. 选择「<strong>安装应用</strong>」或「<strong>添加到主屏幕</strong>」并确认</p>
-      <p style="margin:0;color:var(--muted);font-size:12.5px">添加成功后桌面会出现「我的日程」图标，点它即可全屏打开，无需再输网址。首次进入要修改内容时，输入主理人密码登录即可，之后数据和云端实时同步。</p>
+      <p style="margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fff8eb;color:#8a5a00;font-size:13px"><strong>说明：</strong>这里不需要“下载软件安装包（APK）”。所谓安装到手机，只是在桌面放一个网页专属图标，点开就是全屏页面。</p>
+      <p style="margin:0 0 10px;padding:12px 14px;border-radius:12px;background:var(--accent-soft)"><strong>🤖 安卓推荐（Edge / Chrome / 手机自带浏览器）</strong><br>1. 点下方「复制网址」，粘贴到 <strong>Edge、Chrome 或你手机系统自带的浏览器</strong>地址栏打开（部分第三方浏览器的“极速/代理模式”不支持安装且会导致云端连接失败，可在其设置里关闭“极速模式/云加速”后重试）<br>2. 点浏览器菜单「⋮」→「<strong>添加到桌面</strong>」/「<strong>安装应用</strong>」/「<strong>发送快捷方式到桌面</strong>」<br>3. 桌面出现「我的日程」图标，点它即可直达</p>
+      <p style="margin:0 0 10px;padding:12px 14px;border-radius:12px;background:#f4f6fb"><strong>🍎 iPhone（用 Safari）</strong><br>1. 复制下方网址，在 <strong>Safari</strong> 地址栏粘贴打开<br>2. 点底部「分享」→ 下滑选「<strong>添加到主屏幕</strong>」→「添加」</p>
+      <p style="margin:0;color:var(--muted);font-size:12.5px">首次要修改内容时点「主理人登录」输入密码即可，之后修改自动同步云端。</p>
     </div>
-    <div class="modal-actions"><span></span><div class="right"><button type="button" class="btn primary" id="closeInstallHelpBtn">知道了</button></div></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="copySiteUrlBtn">复制本页网址</button>
+      <div class="right"><button type="button" class="btn primary" id="closeInstallHelpBtn">知道了</button></div>
+    </div>
   </div>
 </div>
 
@@ -667,16 +675,22 @@ function mergeData(remote){
   return d;
 }
 
+const CACHE_KEY = "zju_planner_cache_v1";
+const EMBEDDED_SNAPSHOT = {"notes": {"夏": "", "春": ""}, "tasks": [{"id": "t_my792zpl_5lgi", "date": "2026-12-28", "done": false, "note": "", "time": "", "title": "化学实验报告", "course": "", "category": "作业", "priority": "高"}], "title": "2026-2027 学年春夏学期 · 周时间课表", "events": [{"id": "e_my78v6g4_kzn8", "day": 1, "end": "22:30", "note": "", "color": "amber", "start": "21:30", "terms": ["春", "夏"], "title": "健身", "weeks": "all", "location": ""}], "courses": [{"id": "c_auto", "code": "BEFS2002M", "name": "自动控制理论", "color": "blue", "teacher": "刘羽飞、黄梓宸", "sessions": [{"id": "s1", "day": 3, "end": "11:35", "room": "紫金港西2-414", "start": "10:00", "terms": ["春"], "weeks": "all"}, {"id": "s2", "day": 5, "end": "09:35", "room": "紫金港西2-414", "start": "08:00", "terms": ["春"], "weeks": "all"}]}, {"id": "c_foodchem", "code": "BEFS2040M", "name": "食品化学", "color": "green", "teacher": "张辉、李阳", "sessions": [{"id": "s3", "day": 2, "end": "12:25", "room": "紫金港西2-214", "start": "10:00", "terms": ["春"], "weeks": "all"}, {"id": "s4", "day": 3, "end": "09:35", "room": "紫金港农生组团D-216", "start": "08:00", "terms": ["春"], "weeks": "all"}]}, {"id": "c_analysis", "code": "BEFS2041M", "name": "食品分析", "color": "orange", "teacher": "陆柏益、林星宇", "sessions": [{"id": "s5", "day": 1, "end": "12:25", "room": "紫金港西2-501", "start": "10:00", "terms": ["春", "夏"], "weeks": "odd"}, {"id": "s6", "day": 4, "end": "17:50", "room": "紫金港农生组团D-216", "start": "16:15", "terms": ["春", "夏"], "weeks": "all"}]}, {"id": "c_eng", "code": "BEFS2042M", "name": "食品工程原理", "color": "purple", "teacher": "韦真博、赵建、崔绍庆", "sessions": [{"id": "s7", "day": 3, "end": "15:50", "room": "紫金港西2-412", "start": "13:25", "terms": ["春", "夏"], "weeks": "all"}, {"id": "s8", "day": 4, "end": "09:35", "room": "紫金港生物实验中心-406", "start": "08:00", "terms": ["春", "夏"], "weeks": "even"}]}, {"id": "c_micro", "code": "BEFS2043M", "name": "食品微生物学", "color": "cyan", "teacher": "周文文", "sessions": [{"id": "s9", "day": 1, "end": "09:35", "room": "紫金港西2-212", "start": "08:00", "terms": ["春", "夏"], "weeks": "all"}, {"id": "s10", "day": 5, "end": "11:35", "room": "紫金港农生组团D-206", "start": "10:00", "terms": ["春", "夏"], "weeks": "all"}]}, {"id": "c_bio", "code": "BIO2014F", "name": "生物化学及实验（丙）", "color": "rose", "teacher": "杨帆", "sessions": [{"id": "s11", "day": 1, "end": "15:50", "room": "紫金港西2-414", "start": "13:25", "terms": ["春", "夏"], "weeks": "all"}, {"id": "s12", "day": 2, "end": "11:35", "room": "紫金港生物实验中心-310", "start": "08:00", "terms": ["夏"], "weeks": "all"}]}, {"id": "c_world", "code": "ECON0302G", "name": "世界经济导论", "color": "yellow", "teacher": "陆菁", "sessions": [{"id": "s13", "day": 3, "end": "21:15", "room": "紫金港西1-102", "start": "18:50", "terms": ["春"], "weeks": "all"}]}, {"id": "c_marx", "code": "MARX2001G", "name": "马克思主义基本原理", "color": "red", "teacher": "马灿林", "sessions": [{"id": "s14", "day": 2, "end": "15:50", "room": "紫金港西2-315", "start": "13:25", "terms": ["春", "夏"], "weeks": "all"}]}, {"id": "c_prob", "code": "MATH2432F", "name": "概率论与数理统计", "color": "indigo", "teacher": "吴建军", "sessions": [{"id": "s15", "day": 4, "end": "12:25", "room": "紫金港西2-205", "start": "10:00", "terms": ["春", "夏"], "weeks": "all"}]}, {"id": "c_ball", "code": "PPAE0018G", "name": "篮球（初级）", "color": "lime", "teacher": "赵大鹏", "sessions": [{"id": "s16", "day": 4, "end": "15:00", "room": "紫金港风雨操场（篮排球场）", "start": "13:25", "terms": ["春", "夏"], "weeks": "all"}]}], "profile": {"bio": "这里是我的个人小站：记录每周课程、每日待办和重要的作业截止日期。慢慢来，把每一天过得踏实清楚。", "sub": "浙大 2026–2027 春夏 · 课表与日程管理", "name": "潘养斌的日程表", "links": [{"url": "https://zdbk.zju.edu.cn", "label": "浙江大学本科教学管理信息系统（教务系统）"}, {"url": "https://github.com/panyangbin11", "label": "个人 GitHub"}, {"url": "#", "label": "邮箱 2568874145@qq.com"}], "avatar": "🎓"}, "version": 2};
 let prefs = {};
 try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch(e){}
 const isMobileFirstLoad = Object.keys(prefs).length === 0 && window.innerWidth <= 760;
 const todayDowNum = (new Date().getDay()) || 7;
+function initialOfflineData(){
+  try{ const c = localStorage.getItem(CACHE_KEY); if(c) return mergeData(JSON.parse(c)); }catch(e){}
+  return mergeData(EMBEDDED_SNAPSHOT);
+}
 const ui = {
   page: "week",
   term: prefs.term || "春",
   parity: prefs.parity || "all",
   dayView: isMobileFirstLoad ? todayDowNum : (prefs.dayView || 0),
-  weekStart: prefs.weekStart || "",
+  weekStart: (prefs.weekStart && /^\d{4}-\d{2}-\d{2}$/.test(prefs.weekStart)) ? prefs.weekStart : getMondayOfWeek(new Date()),
   taskFilter: "todo",
   taskCat: "",
   taskDate: "",
@@ -686,7 +700,7 @@ const ui = {
   saving: false,
   publicEdit: false
 };
-let data = mergeData(null);
+let data = initialOfflineData();
 let needSeed = false;
 let editingTarget = null;
 let editingTaskId = null;
@@ -702,7 +716,13 @@ function formatTime(d){ return pad2(d.getHours())+":"+pad2(d.getMinutes())+":"+p
 async function sbFetch(path, options={}){
   const headers = Object.assign({ "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }, options.headers || {});
   if(options.body !== undefined && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
-  const res = await fetch(SUPABASE_URL + path, Object.assign({}, options, {headers, signal: AbortSignal.timeout(15000)}));
+  let ctrl = null, timer = null, signal;
+  try{ if(typeof AbortController === "function"){ ctrl = new AbortController(); signal = ctrl.signal; timer = setTimeout(()=>{ try{ ctrl.abort(); }catch(e){} }, 15000); } }catch(e){}
+  const opts = Object.assign({}, options, {headers});
+  if(signal) opts.signal = signal;
+  let res;
+  try{ res = await fetch(SUPABASE_URL + path, opts); }
+  finally{ if(timer) clearTimeout(timer); }
   if(!res.ok){
     let msg = "HTTP " + res.status;
     try { const j = await res.json(); msg = j.message || j.error || msg; } catch(e){}
@@ -719,6 +739,8 @@ async function sbFetchRetry(path, options={}, retries=1){
   }
 }
 
+function saveLocalCache(d){ try{ localStorage.setItem(CACHE_KEY, JSON.stringify(d)); }catch(e){} }
+
 async function loadFromCloud(silent=false){
   try{
     if(!silent) setSyncStatus("正在连接云端…");
@@ -726,6 +748,7 @@ async function loadFromCloud(silent=false){
     if(remote && Array.isArray(remote.courses)){
       data = mergeData(remote);
       needSeed = false;
+      saveLocalCache(data);
       setSyncStatus("云端已同步 " + formatTime(new Date()), "var(--ok)");
       renderAll();
     }else{
@@ -733,10 +756,10 @@ async function loadFromCloud(silent=false){
       setSyncStatus("云端待初始化（登录后自动写入）", "#d97706");
       renderAll();
     }
-    await loadMeta();
+    try{ await loadMeta(); }catch(e){}
   }catch(err){
-    setSyncStatus("云端连接失败", "var(--danger)");
-    if(!silent) toast("云端连接失败：" + err.message);
+    setSyncStatus("已显示本地课表缓存（点「刷新同步」重试）", "#d97706");
+    if(!silent) toast("当前网络/浏览器未连上云端，已用本地课表展示。可切换 Wi-Fi/流量后点「刷新同步」");
   }
 }
 async function loadMeta(){
@@ -831,7 +854,7 @@ function renderWeek(){
   updateAuthUI();
   const days = activeDays();
   const rawMon = parseDate(ui.weekStart);
-  const monday = rawMon ? mondayOf(rawMon) : null;
+  const monday = rawMon ? mondayOf(rawMon) : mondayOf(new Date());
   const todayS = todayStr();
 
   const board = document.getElementById("board");
@@ -927,7 +950,7 @@ function renderWeek(){
 
 let weekInitialScrolled = false;
 function ensureWeekInitialScroll(){
-  if(!weekInitialScrolled){ document.getElementById("boardWrap").scrollTop = 0; weekInitialScrolled = true; }
+  if(!weekInitialScrolled){ document.getElementById("boardWrap").scrollTop = 0; document.getElementById("boardWrap").scrollLeft = 0; weekInitialScrolled = true; }
 }
 
 function dateHeadingLabel(ds){
@@ -1041,6 +1064,7 @@ function renderTasks(){
 }
 
 function renderAll(){
+  saveLocalCache(data);
   updateAuthUI();
   renderWeek();
   renderTasks();
@@ -1610,8 +1634,21 @@ function bindPWAAndMobileUI(){
       ui.dayView = Number(md);
     }
     savePrefs(); renderAll();
+    try{ document.getElementById("boardWrap").scrollLeft = 0; }catch(e){}
   });
   document.getElementById("closeInstallHelpBtn").addEventListener("click", ()=>{ document.getElementById("installHelpModal").hidden = true; });
+  document.getElementById("copySiteUrlBtn").addEventListener("click", async ()=>{
+    const url = location.protocol === "file:" ? "https://panyangbin11.github.io/" : (location.origin + location.pathname);
+    try{
+      await navigator.clipboard.writeText(url);
+      toast("网址已复制，请粘贴到手机自带浏览器或 Edge 中打开");
+    }catch(e){
+      try{
+        const ta = document.createElement("textarea"); ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+        toast("网址已复制，请粘贴到手机自带浏览器或 Edge 中打开");
+      }catch(e2){ toast("请手动复制地址栏链接"); }
+    }
+  });
   document.getElementById("installAppBtn").addEventListener("click", async ()=>{
     if(deferredInstallPrompt){
       try{
