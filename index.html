@@ -77,10 +77,6 @@
   .seg button.active{background:#fff;color:var(--accent);box-shadow:0 2px 8px rgba(26,35,56,.1)}
   select,input[type="date"],input[type="time"],input[type="text"],input[type="password"],textarea{border:1px solid var(--line-strong);border-radius:10px;padding:7px 10px;background:#fff;color:var(--ink);outline:none;transition:border .15s, box-shadow .15s}
   select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,110,246,.13)}
-  .period-ref{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;padding:9px 14px;font-size:12px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
-  .period-ref summary{cursor:pointer;font-weight:700;color:#3b465e}
-  .period-ref span{padding-left:4px}
-
   .board-wrap{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:auto;position:relative;max-height:calc(100vh - 290px);min-height:430px}
   .board{position:relative;min-width:980px}
   .board.single-day{min-width:0}
@@ -304,12 +300,6 @@
       </div>
       <button class="btn sm" id="printBtn" style="margin-left:auto">打印 / PDF</button>
     </div>
-
-    <details class="period-ref">
-      <summary>节次参考时间表（点击展开）</summary>
-      <span>7:00 起（自由安排）</span><span>1-2节 08:00–09:35</span><span>3-5节 10:00–12:25</span>
-      <span>6-8节 13:25–15:50</span><span>9-10节 16:15–17:50</span><span>11-13节 18:50–21:15</span><span>至 23:30</span>
-    </details>
 
     <div class="mobile-day-bar" id="mobileDayBar">
       <button data-md="today" class="md-today-btn">📍 今天</button><button data-md="0">全周</button><button data-md="1">周一</button><button data-md="2">周二</button><button data-md="3">周三</button><button data-md="4">周四</button><button data-md="5">周五</button><button data-md="6">周六</button><button data-md="7">周日</button>
@@ -881,7 +871,7 @@ function renderWeek(){
   }
   html += `</div>`;
 
-  const bands = [[480,575,"1-2节"],[600,745,"3-5节"],[805,950,"6-8节"],[975,1070,"9-10节"],[1130,1275,"11-13节"]];
+  const bands = [[1,2],[3,5],[6,8],[9,10],[11,13]].map(([a,b]) => [PERIOD_START[a], PERIOD_END[b], `${a}-${b}节`]);
   const nowMin = new Date().getHours()*60 + new Date().getMinutes();
   const canEd = canEditNow();
 
@@ -1258,13 +1248,14 @@ function deleteItemForm(){
 
 // ================= 新学期课表导入引擎 =================
 const PERIOD_START = {1:480, 2:530, 3:600, 4:650, 5:700, 6:805, 7:855, 8:905, 9:975, 10:1025, 11:1130, 12:1180, 13:1230};
+const PERIOD_END = Object.fromEntries(Object.entries(PERIOD_START).map(([period, start]) => [period, start + 45]));
 const COURSE_PALETTE = ["blue","green","orange","purple","cyan","rose","yellow","indigo","lime","red"];
 let importParsed = null;
 
 function periodRangeToTimes(p1, p2){
   if(!PERIOD_START[p1]) return null;
   p2 = (p2 && PERIOD_START[p2] && p2 >= p1) ? p2 : p1;
-  return { start: minToTime(PERIOD_START[p1]), end: minToTime(PERIOD_START[p2] + 45) };
+  return { start: minToTime(PERIOD_START[p1]), end: minToTime(PERIOD_END[p2]) };
 }
 function dayFromText(s){
   if(!s) return null;
