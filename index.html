@@ -19,7 +19,7 @@
     --panel:rgba(255,255,255,.94); --ink:#1a2338; --muted:#6b768c; --line:#e5eaf3; --line-strong:#d6deec;
     --danger:#e5484d; --danger-bg:#fff0f0; --ok:#16a34a; --ok-bg:#e9f9ef;
     --radius:16px; --shadow:0 8px 28px rgba(26,35,56,.055), 0 1px 3px rgba(26,35,56,.04);
-    --slot-h:30px; --time-col:78px;
+    --slot-h:30px; --time-col:84px;
   }
   html[data-theme="sage"]{--accent:#0f9f7a;--accent-deep:#0b7f62;--accent-soft:#e7f8f2;--accent-border:#b8ead9;--bg:#f1f7f5;--bg-glow:radial-gradient(1000px 420px at 12% -8%, rgba(15,159,122,.13), transparent 65%), radial-gradient(900px 420px at 96% 0%, rgba(59,130,246,.08), transparent 60%)}
   html[data-theme="violet"]{--accent:#7c5cfc;--accent-deep:#5e3ee0;--accent-soft:#f0ecff;--accent-border:#d5cbff;--bg:#f5f3fb;--bg-glow:radial-gradient(1000px 420px at 12% -8%, rgba(124,92,252,.13), transparent 65%), radial-gradient(900px 420px at 96% 0%, rgba(236,72,153,.08), transparent 60%)}
@@ -91,16 +91,18 @@
   .today-pill{display:inline-block;margin-left:4px;padding:0 5px;font-size:10px;border-radius:99px;background:var(--accent);color:#fff;vertical-align:middle}
   .canvas{position:relative;display:grid}
   .axis{position:relative;background:#fbfcff;border-right:1px solid var(--line)}
-  .tick-label{position:absolute;right:9px;transform:translateY(-50%);font-size:11px;color:#8893a8;font-variant-numeric:tabular-nums;z-index:2}
-  .tick-label.major{color:#4a566f;font-weight:700;font-size:12px}
+  .period-label{position:absolute;left:4px;right:4px;height:45px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:10px;color:#98a2b6;z-index:2;pointer-events:none}
+  .period-label .p-no{font-size:15px;font-weight:800;line-height:1.05;color:#68748c;font-variant-numeric:tabular-nums}
+  .period-label .p-time{font-size:10px;line-height:1.25;color:#a3adc0;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .period-label.occupied .p-no{color:var(--accent)}
+  .period-label.occupied .p-time{color:#66738c}
   .day-col{position:relative;border-right:1px solid #ecf0f7}
   body.edit-mode .day-col{cursor:crosshair}
   body.edit-mode .day-col:hover{background-color:#fcfdff}
+  .break-band{position:absolute;left:0;right:0;background:rgba(238,242,249,.72);pointer-events:none}
   .grid-line{position:absolute;left:0;right:0;pointer-events:none}
-  .grid-line.half{border-top:1px dashed #f0f3f9}
-  .grid-line.hour{border-top:1px solid #e3e9f3}
-  .session-band{position:absolute;left:0;right:0;background:linear-gradient(90deg,var(--accent-soft),transparent);opacity:.48;pointer-events:none;border-left:2px solid var(--accent-border)}
-  .session-tag{position:absolute;left:6px;top:3px;font-size:9px;font-weight:700;color:var(--accent);opacity:.5;letter-spacing:.5px;pointer-events:none}
+  .grid-line.period-start{border-top:1px solid #e1e7f1}
+  .grid-line.period-end{border-top:1px solid #eef2f8}
   .now-line{position:absolute;left:0;right:0;border-top:2px solid #f43f5e;z-index:6;pointer-events:none}
   .now-dot{position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:#f43f5e}
 
@@ -227,6 +229,10 @@
     .board{min-width:680px}
     .board.single-day{min-width:0}
     .board-wrap{min-height:420px;max-height:calc(100vh - 230px);border-radius:14px}
+    :root{--time-col:76px}
+    .period-label{left:2px;right:2px;border-radius:8px}
+    .period-label .p-no{font-size:14px}
+    .period-label .p-time{font-size:9px}
     .btn{min-height:34px}
   }
   @media(max-width:760px){.app{padding:12px 10px}.hero-card{padding:16px 14px 10px;border-radius:18px}.brand h1{font-size:19px}.top-right{align-items:flex-start}.form-grid{grid-template-columns:1fr}.board-wrap{max-height:none}}
@@ -504,7 +510,7 @@
     <div class="form-grid" style="margin-bottom:12px">
       <div class="field">
         <label>学期处理方式</label>
-        <select id="icTerm"><option value="auto">自动识别表格中的秋 / 冬 / 春 / 夏（推荐）</option><option value="秋">只导入并归到秋学期</option><option value="冬">只导入并归到冬学期</option><option value="春">只导入并归到春学期</option><option value="夏">只导入并归到夏学期</option></select>
+        <select id="icTerm"><option value="auto">自动识别表格中的秋 / 冬 / 春 / 夏（推荐）</option><option value="秋冬">秋冬学期一起导入</option><option value="春夏">春夏学期一起导入</option><option value="秋">只导入并归到秋学期</option><option value="冬">只导入并归到冬学期</option><option value="春">只导入并归到春学期</option><option value="夏">只导入并归到夏学期</option></select>
       </div>
       <div class="field" style="justify-content:flex-end">
         <label>从文件导入（教务 Excel / CSV / 课表图片）</label>
@@ -666,6 +672,11 @@ function mergeData(remote){
   if(!Array.isArray(d.tasks)) d.tasks = [];
   if(!Array.isArray(d.events)) d.events = [];
   if(!Array.isArray(d.courses)) d.courses = defaultData().courses;
+  d.courses.forEach(course=>{
+    (course.sessions || []).forEach(session=>{
+      if(!Array.isArray(session.terms) || !session.terms.length) session.terms = inferCurrentTerms();
+    });
+  });
   return d;
 }
 
@@ -844,6 +855,15 @@ function activeDays(){
   const d = Number(ui.dayView);
   return (d >= 1 && d <= 7) ? [d] : [1,2,3,4,5,6,7];
 }
+function sessionTerms(session){
+  return Array.isArray(session && session.terms) && session.terms.length ? session.terms : inferCurrentTerms();
+}
+function sessionVisibleForDay(session, day){
+  if(!session || session.day !== day) return false;
+  if(!sessionTerms(session).includes(ui.term)) return false;
+  if(ui.parity !== "all" && session.weeks !== "all" && session.weeks !== ui.parity) return false;
+  return true;
+}
 function renderWeek(){
   updateAuthUI();
   const days = activeDays();
@@ -855,6 +875,26 @@ function renderWeek(){
   board.classList.toggle("single-day", days.length === 1);
   const colsTemplate = `var(--time-col) repeat(${days.length}, minmax(${days.length===1?260:125}px, 1fr))`;
 
+  const occupiedPeriods = new Set();
+  days.forEach(day=>{
+    (data.courses||[]).forEach(course=>{
+      (course.sessions||[]).forEach(session=>{
+        if(!sessionVisibleForDay(session, day)) return;
+        const sm = timeToMin(session.start), em = timeToMin(session.end);
+        Object.keys(PERIOD_START).forEach(p=>{
+          const period = Number(p);
+          if(sm < PERIOD_END[period] && em > PERIOD_START[period]) occupiedPeriods.add(period);
+        });
+      });
+    });
+  });
+  const breakBands = Object.keys(PERIOD_START).map(Number).slice(0,-1).map(p=>{
+    const next = p + 1;
+    const start = PERIOD_END[p], end = PERIOD_START[next];
+    return end > start ? {start, end} : null;
+  }).filter(Boolean);
+  const boundaryMins = [...new Set([START_MIN, END_MIN, ...Object.values(PERIOD_START), ...Object.values(PERIOD_END)])].sort((a,b)=>a-b);
+
   let html = `<div class="day-header" style="grid-template-columns:${colsTemplate}"><div class="corner-head">时间</div>`;
   days.forEach(d=>{
     const dObj = monday ? addDays(monday, d-1) : null;
@@ -865,37 +905,40 @@ function renderWeek(){
   html += `</div><div class="canvas" style="grid-template-columns:${colsTemplate}">`;
 
   html += `<div class="axis" style="height:${TOTAL_H}px">`;
-  for(let m=START_MIN; m<=END_MIN; m+=30){
-    const major = m % 60 === 0 || m === START_MIN || m === END_MIN;
-    html += `<div class="tick-label ${major?'major':''}" style="top:${minToY(m)}px">${minToTime(m)}</div>`;
-  }
+  Object.keys(PERIOD_START).map(Number).forEach(period=>{
+    const start = PERIOD_START[period], end = PERIOD_END[period];
+    html += `<div class="period-label ${occupiedPeriods.has(period) ? "occupied" : ""}" style="top:${minToY(start)}px;height:${end-start}px">
+      <span class="p-no">${period}</span>
+      <span class="p-time">${minToTime(start)}</span>
+      <span class="p-time">${minToTime(end)}</span>
+    </div>`;
+  });
   html += `</div>`;
 
-  const bands = [[1,2],[3,5],[6,8],[9,10],[11,13]].map(([a,b]) => [PERIOD_START[a], PERIOD_END[b], `${a}-${b}节`]);
   const nowMin = new Date().getHours()*60 + new Date().getMinutes();
   const canEd = canEditNow();
 
   days.forEach(day=>{
     html += `<div class="day-col ${canEd?'editable':''}" data-day="${day}" style="height:${TOTAL_H}px"><div class="lane-mid"></div>`;
-    for(let m=START_MIN; m<=END_MIN; m+=30){
-      const cls = (m % 60 === 0 || m === START_MIN || m === END_MIN) ? "hour" : "half";
-      const border = (m === START_MIN || m === END_MIN) ? "border-top:2px solid #d5deee" : "";
-      html += `<div class="grid-line ${cls}" style="top:${minToY(m)}px;${border}"></div>`;
-    }
-    bands.forEach(([s,e,label])=>{
-      html += `<div class="session-band" style="top:${minToY(s)}px;height:${minToY(e)-minToY(s)}px"><span class="session-tag">${label}</span></div>`;
+    breakBands.forEach(({start,end})=>{
+      html += `<div class="break-band" style="top:${minToY(start)}px;height:${minToY(end)-minToY(start)}px"></div>`;
+    });
+    boundaryMins.forEach(m=>{
+      const isPeriodStart = Object.values(PERIOD_START).includes(m);
+      const cls = m === START_MIN || m === END_MIN ? "period-start" : (isPeriodStart ? "period-start" : "period-end");
+      html += `<div class="grid-line ${cls}" style="top:${minToY(m)}px"></div>`;
     });
 
     data.courses.forEach(course=>{
       (course.sessions||[]).forEach(session=>{
-        if(session.day !== day || !session.terms.includes(ui.term)) return;
-        if(ui.parity !== "all" && session.weeks !== "all" && session.weeks !== ui.parity) return;
+        if(!sessionVisibleForDay(session, day)) return;
         const sm = Math.max(START_MIN, timeToMin(session.start));
         const em = Math.min(END_MIN, timeToMin(session.end));
         if(em <= sm) return;
         const top = minToY(sm) + 1;
         const h = Math.max(22, minToY(em) - minToY(sm) - 3);
-        const badges = [session.terms.length === 2 ? "春夏" : session.terms[0]];
+        const sessionTermList = sessionTerms(session);
+        const badges = [sessionTermList.length > 1 ? sessionTermList.join("") : sessionTermList[0]];
         if(session.weeks === "odd") badges.push("单周");
         if(session.weeks === "even") badges.push("双周");
         if(session.weekText) badges.push(session.weekText);
@@ -912,7 +955,7 @@ function renderWeek(){
 
     (data.events||[]).forEach(ev=>{
       if(ev.day !== day) return;
-      const evTerms = ev.terms || ["春","夏"];
+      const evTerms = sessionTerms(ev);
       if(!evTerms.includes(ui.term)) return;
       if(ui.parity !== "all" && ev.weeks && ev.weeks !== "all" && ev.weeks !== ui.parity) return;
       const sm = Math.max(START_MIN, timeToMin(ev.start));
@@ -965,7 +1008,7 @@ function coursesOnDate(ds){
   const list = [];
   data.courses.forEach(c=>{
     (c.sessions||[]).forEach(s=>{
-      if(s.day !== weekday || !s.terms.includes(ui.term)) return;
+      if(s.day !== weekday || !sessionTerms(s).includes(ui.term)) return;
       list.push(`${s.start}–${s.end} ${c.name}（${s.room||"无地点"}）`);
     });
   });
@@ -1429,7 +1472,10 @@ function parseEducationalListRows(grid, globalTerms, targetTerm){
     const name = get("name").replace(/^\d+\s*[\.、]\s*/,"").trim();
     if(!name || /^课程名称$/.test(name)) continue;
     let rowTerms = cols.term >= 0 ? normalizeTerms(get("term"), globalTerms) : [...globalTerms];
-    if(targetTerm && targetTerm !== "auto") rowTerms = rowTerms.includes(targetTerm) ? [targetTerm] : [];
+    const manualTerms = targetTerm && targetTerm !== "auto" ? normalizeTerms(targetTerm, []) : [];
+    if(manualTerms.length){
+      rowTerms = rowTerms.filter(t => manualTerms.includes(t));
+    }
     if(!rowTerms.length) continue;
     const sessions = parseScheduleTimeField(get("time"), get("room"), rowTerms, get("week"));
     sessions.forEach(s => items.push(Object.assign({
@@ -1597,15 +1643,19 @@ function parseTimetableToPreview(text, targetTerm){
   const clean = normalizeScheduleText(String(text||"").replace(/^\uFEFF/,"")).trim();
   if(!clean) return { items, warnings:["内容为空，请先粘贴课表或选择文件"] };
 
-  const effectiveTerm = (!targetTerm || targetTerm === "auto") ? inferCurrentTerms()[0] : targetTerm;
-  const globalTerms = inferTermsFromText(clean, effectiveTerm);
+  const manualTerms = (!targetTerm || targetTerm === "auto") ? [] : normalizeTerms(targetTerm, []);
+  const effectiveTerm = manualTerms[0] || inferCurrentTerms()[0];
+  const inferredTerms = inferTermsFromText(clean, effectiveTerm);
+  const globalTerms = manualTerms.length ? manualTerms : inferredTerms;
   const grid = parseDelimitedTable(clean);
   let gridConsumed = false;
+  let educationalFilteredEmpty = false;
 
   if(grid && grid.length >= 2){
     const listItems = parseEducationalListRows(grid, globalTerms, targetTerm);
-    if(listItems && listItems.length){
+    if(Array.isArray(listItems)){
       gridConsumed = true;
+      educationalFilteredEmpty = listItems.length === 0;
       items.push(...listItems);
     }
   }
@@ -1638,7 +1688,7 @@ function parseTimetableToPreview(text, targetTerm){
       }
     }
   }
-  if(!gridConsumed || items.length === 0){
+  if(!gridConsumed || (items.length === 0 && !educationalFilteredEmpty)){
     const rawLines = clean.split(/\r?\n/).map(s=>s.trim()).filter(s=>s && !/^(?:课程名称|课程名|节次)\b/.test(s));
     const mergedLines = [];
     rawLines.forEach(line => {
@@ -1656,7 +1706,11 @@ function parseTimetableToPreview(text, targetTerm){
     });
   }
   if(!items.length){
-    warnings.push("未识别到课程时间。若是教务 Excel 清单，请确认包含“课程名称、学期、上课时间、上课地点”列；若是截图，建议先核对 OCR 文本。");
+    if(educationalFilteredEmpty){
+      warnings.push("表格已识别，但没有属于所选学期的课程。请改用“自动识别”或“秋冬 / 春夏学期一起导入”。");
+    }else{
+      warnings.push("未识别到课程时间。若是教务 Excel 清单，请确认包含“课程名称、学期、上课时间、上课地点”列；若是截图，建议先核对 OCR 文本。");
+    }
   }
   return { items, warnings };
 }
@@ -1672,7 +1726,8 @@ function groupImportItems(items, targetTerm){
     const c = byName.get(key);
     if(!c.teacher && it.teacher) c.teacher = it.teacher;
     if(!c.code && it.code) c.code = it.code;
-    const terms = it.terms && it.terms.length ? it.terms : (targetTerm && targetTerm !== "auto" ? [targetTerm] : inferCurrentTerms());
+    const fallbackTerms = targetTerm && targetTerm !== "auto" ? normalizeTerms(targetTerm, inferCurrentTerms()) : inferCurrentTerms();
+    const terms = it.terms && it.terms.length ? it.terms : fallbackTerms;
     const dup = c.sessions.some(s => s.day===it.day && s.start===it.start && s.end===it.end && (s.weeks||"all")===(it.weeks||"all"));
     if(!dup){
       c.sessions.push({ id: uid("s"), day:it.day, start:it.start, end:it.end, terms:[...terms], weeks:it.weeks||"all", weekText:it.weekText||"", room:it.room||"" });
@@ -1748,7 +1803,7 @@ function applyCourseImport(){
   const selectedTerm = document.getElementById("icTerm").value || importParsed.term || "auto";
   const importTerms = selectedTerm === "auto"
     ? [...new Set((importParsed.terms || []).length ? importParsed.terms : inferCurrentTerms())]
-    : [selectedTerm];
+    : normalizeTerms(selectedTerm, [selectedTerm]);
   const mode = document.getElementById("icMode").value;
 
   if(mode === "replace_term"){

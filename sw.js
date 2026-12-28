@@ -1,4 +1,4 @@
-const CACHE = "pyb-personal-hub-v5";
+const CACHE = "pyb-personal-hub-v6";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icons/icon-192.png", "./icons/icon-180.png"];
 
 self.addEventListener("install", e => {
