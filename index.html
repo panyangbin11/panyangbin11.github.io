@@ -186,6 +186,17 @@
   #icText{width:100%;min-height:170px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:12px;font-size:12.5px;line-height:1.55;resize:vertical;background:#fff}
   .modal{width:min(560px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:20px;box-shadow:0 24px 70px rgba(15,23,42,.25);padding:24px}
   .modal h3{margin:0 0 16px;font-size:18px}
+  .d-hero{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+  .d-ico{width:52px;height:52px;border-radius:16px;background:var(--accent-soft);border:1px solid var(--accent-border);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0}
+  .d-title{font-size:20px;font-weight:800;line-height:1.35;word-break:break-word}
+  .d-sub{margin-top:4px;font-size:13px;color:var(--muted);font-weight:600}
+  .d-rows{background:#f7f9fd;border:1px solid var(--line);border-radius:14px;padding:6px 14px}
+  .d-row{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid #eef2f8;font-size:14px;align-items:flex-start}
+  .d-row:last-child{border-bottom:0}
+  .d-label{color:var(--muted);font-weight:700;min-width:64px;flex-shrink:0}
+  .d-val{color:var(--ink);font-weight:600;flex:1;word-break:break-word;line-height:1.5}
+  .d-sec-title{margin:14px 0 6px;font-size:12px;font-weight:700;color:var(--muted)}
+  .d-sess-item{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:12.5px;color:#38445c}
   .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .field{display:flex;flex-direction:column;gap:6px}
   .field.full{grid-column:1 / -1}
@@ -368,6 +379,30 @@
       </div>
     </div>
   </section>
+</div>
+
+<div class="modal-mask" id="detailModal" hidden>
+  <div class="modal" style="width:min(470px,100%)">
+    <div class="d-hero">
+      <div class="d-ico" id="dIcon">📘</div>
+      <div style="min-width:0;flex:1">
+        <div class="d-title" id="dTitle">课程详情</div>
+        <div class="d-sub" id="dTimeSub"></div>
+      </div>
+    </div>
+    <div class="d-rows" id="dRows"></div>
+    <div id="dOtherWrap">
+      <div class="d-sec-title">这门课的其他上课时段</div>
+      <div id="dOtherList"></div>
+    </div>
+    <div class="modal-actions">
+      <span style="font-size:12px;color:var(--muted)" id="dHint"></span>
+      <div class="right">
+        <button type="button" class="btn" id="closeDetailBtn">关闭</button>
+        <button type="button" class="btn primary" id="detailEditBtn">✏️ 编辑</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="modal-mask" id="itemModal" hidden>
@@ -1020,6 +1055,75 @@ function renderAll(){
   document.querySelectorAll("#taskFilterTabs button").forEach(b=>b.classList.toggle("active", b.dataset.filter === ui.taskFilter));
 }
 
+let detailTarget = null;
+let pendingAfterAuth = null;
+
+function weeksLabel(w){ return w === "odd" ? "单周" : (w === "even" ? "双周" : "每周"); }
+
+function openDetailModal(ds){
+  detailTarget = ds.kind === "course"
+    ? { kind:"course", courseId:ds.cid, sessionId:ds.sid }
+    : { kind:"event", eventId:ds.eid };
+
+  const rows = [];
+  if(detailTarget.kind === "course"){
+    const c = data.courses.find(x => x.id === detailTarget.courseId);
+    const s = c && (c.sessions || []).find(x => x.id === detailTarget.sessionId);
+    if(!c || !s) return;
+    document.getElementById("dIcon").textContent = "📘";
+    document.getElementById("dTitle").textContent = c.name || "未命名课程";
+    document.getElementById("dTimeSub").textContent = `${DAYS[s.day-1]||""} · ${s.start}–${s.end}`;
+    rows.push(["授课教师", c.teacher || "未填写"]);
+    rows.push(["上课教室", s.room || "未填写"]);
+    rows.push(["上课时间", `${DAYS[s.day-1]||""} ${s.start}–${s.end}`]);
+    rows.push(["单双周", weeksLabel(s.weeks || "all") + (s.weekText ? `（${s.weekText}）` : "")]);
+    rows.push(["学期范围", (s.terms && s.terms.length ? s.terms : [ui.term]).map(t => t + "学期").join("、")]);
+    if(c.code) rows.push(["课程代码", c.code]);
+    const others = (c.sessions || []).filter(x => x.id !== s.id);
+    document.getElementById("dOtherWrap").hidden = others.length === 0;
+    document.getElementById("dOtherList").innerHTML = others.map(os =>
+      `<div class="d-sess-item">📌 ${DAYS[os.day-1]||""} ${os.start}–${os.end} · ${escapeHtml(os.room||"未填教室")} · ${os.weeks==="odd"?"单周":os.weeks==="even"?"双周":"每周"}（${(os.terms||[]).join("、")}学期）</div>`
+    ).join("");
+  }else{
+    const ev = (data.events || []).find(x => x.id === detailTarget.eventId);
+    if(!ev) return;
+    document.getElementById("dIcon").textContent = "🗓️";
+    document.getElementById("dTitle").textContent = ev.title || "个人安排";
+    document.getElementById("dTimeSub").textContent = `${DAYS[ev.day-1]||""} · ${ev.start}–${ev.end}`;
+    rows.push(["具体时间", `${DAYS[ev.day-1]||""} ${ev.start}–${ev.end}`]);
+    rows.push(["地点", ev.location || "未填写"]);
+    rows.push(["单双周", weeksLabel(ev.weeks || "all")]);
+    rows.push(["学期范围", (ev.terms && ev.terms.length ? ev.terms : ["春","夏"]).map(t => t + "学期").join("、")]);
+    if(ev.note) rows.push(["备注说明", ev.note]);
+    document.getElementById("dOtherWrap").hidden = true;
+  }
+
+  document.getElementById("dRows").innerHTML = rows.map(([k,v]) =>
+    `<div class="d-row"><span class="d-label">${escapeHtml(k)}</span><span class="d-val">${escapeHtml(String(v))}</span></div>`
+  ).join("");
+  document.getElementById("dHint").textContent = canEditNow() ? "点击右侧「编辑」可修改此项" : "所有内容已完整展示，点编辑需登录";
+  document.getElementById("detailModal").hidden = false;
+}
+
+function goEditFromDetail(){
+  if(!detailTarget) return;
+  const t = Object.assign({}, detailTarget);
+  document.getElementById("detailModal").hidden = true;
+  const openIt = () => {
+    if(t.kind === "course") openItemModal("course", {courseId:t.courseId, sessionId:t.sessionId});
+    else openItemModal("event", {eventId:t.eventId});
+  };
+  if(canEditNow()){
+    openIt();
+  }else{
+    pendingAfterAuth = openIt;
+    document.getElementById("pinInput").value = "";
+    document.getElementById("authModal").hidden = false;
+    setTimeout(()=>document.getElementById("pinInput").focus(), 60);
+    toast("请先输入主理人密码，验证通过后自动打开编辑窗口");
+  }
+}
+
 function openItemModal(kind, ids=null, preset=null){
   editingTarget = Object.assign({kind}, ids || {});
   const isCourse = kind === "course" || kind === "course_new";
@@ -1599,13 +1703,12 @@ function bindUI(){
   document.getElementById("weekStart").addEventListener("change", e=>{ ui.weekStart = e.target.value; savePrefs(); renderWeek(); });
 
   document.getElementById("board").addEventListener("click", e=>{
-    if(!canEditNow()) return;
     const block = e.target.closest(".block");
     if(block){
-      if(block.dataset.kind === "course") openItemModal("course", {courseId:block.dataset.cid, sessionId:block.dataset.sid});
-      else openItemModal("event", {eventId:block.dataset.eid});
+      openDetailModal(block.dataset);
       return;
     }
+    if(!canEditNow()) return;
     const col = e.target.closest(".day-col");
     if(col){
       const rect = col.getBoundingClientRect();
@@ -1623,6 +1726,9 @@ function bindUI(){
   document.getElementById("addEventBtn").addEventListener("click", ()=>openItemModal("event", null, {day:1,start:"07:00",end:"08:00"}));
   document.getElementById("addCourseBtn").addEventListener("click", ()=>openItemModal("course_new", null, {day:1,start:"07:00",end:"08:45"}));
   document.getElementById("cancelItemBtn").addEventListener("click", ()=>{ document.getElementById("itemModal").hidden = true; });
+  document.getElementById("closeDetailBtn").addEventListener("click", ()=>{ document.getElementById("detailModal").hidden = true; });
+  document.getElementById("detailEditBtn").addEventListener("click", goEditFromDetail);
+  document.getElementById("cancelAuthBtn").addEventListener("click", ()=>{ pendingAfterAuth = null; });
   document.getElementById("itemForm").addEventListener("submit", saveItemForm);
   document.getElementById("delItemBtn").addEventListener("click", deleteItemForm);
 
@@ -1776,6 +1882,7 @@ async function submitAuth(e){
       document.getElementById("authModal").hidden = true;
       renderAll();
       toast("已登录主理人，修改会自动同步");
+      if(pendingAfterAuth){ const cb = pendingAfterAuth; pendingAfterAuth = null; setTimeout(cb, 60); }
       if(needSeed){ scheduleSave(); }
     }else{ toast("密码不正确"); }
   }catch(err){ toast("验证失败：" + err.message); }
