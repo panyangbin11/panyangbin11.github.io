@@ -97,6 +97,7 @@
   .period-label.occupied{background:linear-gradient(180deg,var(--accent-soft),rgba(255,255,255,0))}
   .period-label.occupied .p-no{color:var(--accent)}
   .period-label.occupied .p-time{color:#66738c;font-weight:600}
+  .free-tick{position:absolute;left:0;right:0;transform:translateY(-50%);text-align:center;font-size:11px;font-weight:600;color:#a0aabc;font-variant-numeric:tabular-nums;pointer-events:none;z-index:2}
   .day-col{position:relative;border-right:1px solid #ecf0f7}
   body.edit-mode .day-col{cursor:crosshair}
   body.edit-mode .day-col:hover{background-color:#fcfdff}
@@ -234,6 +235,7 @@
     .period-label{left:2px;right:2px;border-radius:8px}
     .period-label .p-no{font-size:14px}
     .period-label .p-time{font-size:9px}
+    .free-tick{font-size:10px}
     .btn{min-height:34px}
   }
   @media(max-width:760px){.app{padding:12px 10px}.hero-card{padding:16px 14px 10px;border-radius:18px}.brand h1{font-size:19px}.top-right{align-items:flex-start}.form-grid{grid-template-columns:1fr}.board-wrap{max-height:none}}
@@ -895,6 +897,23 @@ function renderWeek(){
     return end > start ? {start, end} : null;
   }).filter(Boolean);
   const boundaryMins = [...new Set([START_MIN, END_MIN, ...Object.values(PERIOD_START), ...Object.values(PERIOD_END)])].sort((a,b)=>a-b);
+  const periodIntervals = Object.keys(PERIOD_START).map(Number).sort((a,b)=>a-b).map(p=>({start:PERIOD_START[p], end:PERIOD_END[p]}));
+  const freeGaps = [];
+  let gapCursor = START_MIN;
+  periodIntervals.forEach(({start,end})=>{
+    if(start > gapCursor) freeGaps.push({start:gapCursor, end:start});
+    gapCursor = Math.max(gapCursor, end);
+  });
+  if(gapCursor < END_MIN) freeGaps.push({start:gapCursor, end:END_MIN});
+  const freeTickSet = new Set();
+  freeGaps.filter(g=>g.end - g.start >= 40).forEach(g=>{
+    if(g.start === START_MIN) freeTickSet.add(g.start);
+    if(g.end === END_MIN) freeTickSet.add(g.end);
+    for(let m = Math.ceil(g.start/30)*30; m < g.end; m += 30){
+      if(m > g.start) freeTickSet.add(m);
+    }
+  });
+  const freeTickMins = [...freeTickSet].sort((a,b)=>a-b);
 
   let html = `<div class="day-header" style="grid-template-columns:${colsTemplate}"><div class="corner-head">时间</div>`;
   days.forEach(d=>{
@@ -909,12 +928,14 @@ function renderWeek(){
   Object.keys(PERIOD_START).map(Number).forEach(period=>{
     const start = PERIOD_START[period], end = PERIOD_END[period];
     const nextStart = PERIOD_START[period + 1];
-    const labelEnd = nextStart || end;
-    html += `<div class="period-label ${occupiedPeriods.has(period) ? "occupied" : ""}" style="top:${minToY(start)}px;height:${minToY(labelEnd)-minToY(start)}px">
+    html += `<div class="period-label ${occupiedPeriods.has(period) ? "occupied" : ""}" style="top:${minToY(start)}px;height:${minToY(end)-minToY(start)}px">
       <span class="p-no">${period}</span>
       <span class="p-time">${minToTime(start)}</span>
       <span class="p-time">${minToTime(end)}</span>
     </div>`;
+  });
+  freeTickMins.forEach(m=>{
+    html += `<div class="free-tick" style="top:${minToY(m)}px">${minToTime(m)}</div>`;
   });
   html += `</div>`;
 
@@ -930,6 +951,9 @@ function renderWeek(){
       const isPeriodStart = Object.values(PERIOD_START).includes(m);
       const cls = m === START_MIN || m === END_MIN ? "period-start" : (isPeriodStart ? "period-start" : "period-end");
       html += `<div class="grid-line ${cls}" style="top:${minToY(m)}px"></div>`;
+    });
+    freeTickMins.forEach(m=>{
+      html += `<div class="grid-line period-end" style="top:${minToY(m)}px"></div>`;
     });
 
     data.courses.forEach(course=>{
