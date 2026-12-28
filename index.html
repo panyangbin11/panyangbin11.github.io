@@ -81,7 +81,7 @@
   .board{position:relative;min-width:980px}
   .board.single-day{min-width:0}
   .day-header{position:sticky;top:0;z-index:10;display:grid;background:rgba(250,251,254,.97);backdrop-filter:blur(10px);border-bottom:2px solid var(--line)}
-  .corner-head{padding:11px 6px;text-align:center;font-weight:700;font-size:12px;color:var(--muted);border-right:1px solid var(--line)}
+  .corner-head{position:sticky;left:0;z-index:12;padding:11px 6px;text-align:center;font-weight:700;font-size:12px;color:var(--muted);border-right:1px solid var(--line);background:rgba(250,251,254,.98);backdrop-filter:blur(10px)}
   .day-head-cell{padding:10px 4px;text-align:center;border-right:1px solid var(--line);font-weight:800;font-size:14px;color:#2c364d;position:relative}
   .day-head-cell small{display:block;font-weight:500;font-size:11px;color:var(--muted);margin-top:2px}
   .day-head-cell.today{background:linear-gradient(180deg,var(--accent-soft),rgba(255,255,255,.2))}
@@ -90,12 +90,13 @@
   .lane-mid{position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed rgba(120,134,161,.24);pointer-events:none;z-index:1}
   .today-pill{display:inline-block;margin-left:4px;padding:0 5px;font-size:10px;border-radius:99px;background:var(--accent);color:#fff;vertical-align:middle}
   .canvas{position:relative;display:grid}
-  .axis{position:relative;background:#fbfcff;border-right:1px solid var(--line)}
-  .period-label{position:absolute;left:4px;right:4px;height:45px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:10px;color:#98a2b6;z-index:2;pointer-events:none}
-  .period-label .p-no{font-size:15px;font-weight:800;line-height:1.05;color:#68748c;font-variant-numeric:tabular-nums}
+  .axis{position:sticky;left:0;z-index:7;background:#fbfcff;border-right:1px solid var(--line);box-shadow:1px 0 8px rgba(31,41,55,.04)}
+  .period-label{position:absolute;left:4px;right:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px;color:#98a2b6;z-index:2;pointer-events:none}
+  .period-label .p-no{font-size:17px;font-weight:800;line-height:1.05;color:#68748c;font-variant-numeric:tabular-nums}
   .period-label .p-time{font-size:10px;line-height:1.25;color:#a3adc0;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .period-label.occupied{background:linear-gradient(180deg,var(--accent-soft),rgba(255,255,255,0))}
   .period-label.occupied .p-no{color:var(--accent)}
-  .period-label.occupied .p-time{color:#66738c}
+  .period-label.occupied .p-time{color:#66738c;font-weight:600}
   .day-col{position:relative;border-right:1px solid #ecf0f7}
   body.edit-mode .day-col{cursor:crosshair}
   body.edit-mode .day-col:hover{background-color:#fcfdff}
@@ -589,7 +590,7 @@ const PLANNER_ID = "main";
 const DAYS = ["周一","周二","周三","周四","周五","周六","周日"];
 const START_MIN = 7 * 60;
 const END_MIN = 23 * 60 + 30;
-const SLOT_PX = 30;
+const SLOT_PX = 36;
 const TOP_PAD = 22;
 const BOT_PAD = 24;
 const AREA_PX = (END_MIN - START_MIN) / 30 * SLOT_PX;
@@ -907,7 +908,9 @@ function renderWeek(){
   html += `<div class="axis" style="height:${TOTAL_H}px">`;
   Object.keys(PERIOD_START).map(Number).forEach(period=>{
     const start = PERIOD_START[period], end = PERIOD_END[period];
-    html += `<div class="period-label ${occupiedPeriods.has(period) ? "occupied" : ""}" style="top:${minToY(start)}px;height:${end-start}px">
+    const nextStart = PERIOD_START[period + 1];
+    const labelEnd = nextStart || end;
+    html += `<div class="period-label ${occupiedPeriods.has(period) ? "occupied" : ""}" style="top:${minToY(start)}px;height:${minToY(labelEnd)-minToY(start)}px">
       <span class="p-no">${period}</span>
       <span class="p-time">${minToTime(start)}</span>
       <span class="p-time">${minToTime(end)}</span>
