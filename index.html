@@ -2,7 +2,15 @@
 <html lang="zh-CN" data-theme="ocean">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" id="themeColorMeta" content="#3b6ef6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="我的日程">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <title>我的个人主页 · 课表与日程</title>
 <style>
   :root{
@@ -190,6 +198,26 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
   @media(max-width:900px){.profile-wrap{grid-template-columns:1fr}.stats-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .mobile-day-bar{display:none;gap:6px;overflow-x:auto;padding:4px 2px 10px;margin-top:-4px;scrollbar-width:none}
+  .mobile-day-bar::-webkit-scrollbar{display:none}
+  .mobile-day-bar button{flex:0 0 auto;border:1px solid var(--line-strong);background:#fff;color:var(--ink);border-radius:99px;padding:7px 13px;font-size:12.5px;font-weight:700;box-shadow:0 1px 3px rgba(26,35,56,.04)}
+  .mobile-day-bar button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  @media(max-width:760px), (display-mode:standalone){
+    .mobile-day-bar{display:flex}
+  }
+  @media(max-width:760px){
+    .app{padding:10px 8px 28px}
+    .hero-card{padding:14px 12px 10px;border-radius:16px;margin-bottom:10px}
+    .brand h1{font-size:18px}.brand p{font-size:11px}
+    .avatar{width:44px;height:44px;font-size:24px;border-radius:13px}
+    .top-right{width:100%;align-items:flex-start}.top-actions{width:100%;gap:6px}
+    .nav-tab{padding:8px 12px;font-size:12.5px;flex:1}
+    .toolbar{padding:10px;gap:8px 10px}
+    .board{min-width:680px}
+    .board.single-day{min-width:0}
+    .board-wrap{min-height:420px;max-height:calc(100vh - 230px);border-radius:14px}
+    .btn{min-height:34px}
+  }
   @media(max-width:760px){.app{padding:12px 10px}.hero-card{padding:16px 14px 10px;border-radius:18px}.brand h1{font-size:19px}.top-right{align-items:flex-start}.form-grid{grid-template-columns:1fr}.board-wrap{max-height:none}}
   @media print{
     @page{size:A3 landscape;margin:8mm}
@@ -222,6 +250,7 @@
           <span class="sync-status" id="syncStatus">正在连接云端…</span>
         </div>
         <div class="top-actions">
+          <button class="btn sm" id="installAppBtn" title="添加到手机主屏幕，像 App 一样全屏打开">📲 安装到手机</button>
           <button class="btn sm" id="refreshBtn">↻ 刷新同步</button>
           <button class="btn sm primary" id="authBtn">主理人登录</button>
         </div>
@@ -266,6 +295,10 @@
       <span>7:00 起（自由安排）</span><span>1-2节 08:00–09:35</span><span>3-5节 10:00–12:25</span>
       <span>6-8节 13:25–15:50</span><span>9-10节 16:15–17:50</span><span>11-13节 18:50–21:15</span><span>至 23:30</span>
     </details>
+
+    <div class="mobile-day-bar" id="mobileDayBar">
+      <button data-md="today" class="md-today-btn">📍 今天</button><button data-md="0">全周</button><button data-md="1">周一</button><button data-md="2">周二</button><button data-md="3">周三</button><button data-md="4">周四</button><button data-md="5">周五</button><button data-md="6">周六</button><button data-md="7">周日</button>
+    </div>
 
     <main class="board-wrap" id="boardWrap">
       <div class="board" id="board"></div>
@@ -491,6 +524,18 @@
   </div>
 </div>
 
+<div class="modal-mask" id="installHelpModal" hidden>
+  <div class="modal" style="width:min(520px,100%)">
+    <h3>📲 添加到手机主屏幕，像 App 一样打开</h3>
+    <div style="font-size:13.5px;line-height:1.85;color:var(--ink)">
+      <p style="margin:0 0 10px;padding:12px 14px;border-radius:12px;background:var(--accent-soft)"><strong>🍎 iPhone / iPad（用 Safari 浏览器）</strong><br>1. 用 Safari 打开本页地址（<code>panyangbin11.github.io</code>）<br>2. 点底部工具栏中间的「分享」图标（方框向上箭头）<br>3. 向下滑找到「<strong>添加到主屏幕</strong>」并点「添加」</p>
+      <p style="margin:0 0 10px;padding:12px 14px;border-radius:12px;background:#f4f6fb"><strong>🤖 安卓手机（用 Chrome 或 Edge 浏览器）</strong><br>1. 用浏览器打开本页地址<br>2. 点右上角菜单「⋮」<br>3. 选择「<strong>安装应用</strong>」或「<strong>添加到主屏幕</strong>」并确认</p>
+      <p style="margin:0;color:var(--muted);font-size:12.5px">添加成功后桌面会出现「我的日程」图标，点它即可全屏打开，无需再输网址。首次进入要修改内容时，输入主理人密码登录即可，之后数据和云端实时同步。</p>
+    </div>
+    <div class="modal-actions"><span></span><div class="right"><button type="button" class="btn primary" id="closeInstallHelpBtn">知道了</button></div></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -589,11 +634,13 @@ function mergeData(remote){
 
 let prefs = {};
 try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch(e){}
+const isMobileFirstLoad = Object.keys(prefs).length === 0 && window.innerWidth <= 760;
+const todayDowNum = (new Date().getDay()) || 7;
 const ui = {
   page: "week",
   term: prefs.term || "春",
   parity: prefs.parity || "all",
-  dayView: prefs.dayView || 0,
+  dayView: isMobileFirstLoad ? todayDowNum : (prefs.dayView || 0),
   weekStart: prefs.weekStart || "",
   taskFilter: "todo",
   taskCat: "",
@@ -689,6 +736,8 @@ async function pushToCloud(){
 function applyTheme(theme){
   const t = ["ocean","sage","violet","sunset"].includes(theme) ? theme : "ocean";
   document.documentElement.setAttribute("data-theme", t);
+  const tm = document.getElementById("themeColorMeta");
+  if(tm) tm.setAttribute("content", ({ocean:"#3b6ef6",sage:"#0f9f7a",violet:"#7c5cfc",sunset:"#e8792f"})[t]);
   document.querySelectorAll(".theme-dot").forEach(b=>b.classList.toggle("active", b.dataset.setTheme === t));
   try{ localStorage.setItem(THEME_KEY, t); }catch(e){}
 }
@@ -961,6 +1010,10 @@ function renderAll(){
   renderWeek();
   renderTasks();
   document.querySelectorAll("#termTabs button").forEach(b=>b.classList.toggle("active",b.dataset.term===ui.term));
+  document.querySelectorAll("#mobileDayBar button").forEach(b=>{
+    const v = b.dataset.md === "today" ? String(todayDowNum) : b.dataset.md;
+    b.classList.toggle("active", v === String(ui.dayView));
+  });
   document.querySelectorAll("#parityTabs button").forEach(b=>b.classList.toggle("active",b.dataset.parity===ui.parity));
   document.getElementById("dayViewSel").value = String(ui.dayView);
   if(document.activeElement !== document.getElementById("weekStart")) document.getElementById("weekStart").value = ui.weekStart || "";
@@ -1440,6 +1493,42 @@ function bindCourseImportUI(){
   document.getElementById("icFile").addEventListener("change", e=>{ handleCourseFile(e.target.files && e.target.files[0]); e.target.value = ""; });
 }
 
+// ================= PWA 安装与手机快捷视图 =================
+let deferredInstallPrompt = null;
+function bindPWAAndMobileUI(){
+  document.getElementById("mobileDayBar").addEventListener("click", e=>{
+    const btn = e.target.closest("button[data-md]"); if(!btn) return;
+    const md = btn.dataset.md;
+    if(md === "today"){
+      ui.dayView = todayDowNum;
+      ui.weekStart = toDateStr(mondayOf(new Date()));
+    }else{
+      ui.dayView = Number(md);
+    }
+    savePrefs(); renderAll();
+  });
+  document.getElementById("closeInstallHelpBtn").addEventListener("click", ()=>{ document.getElementById("installHelpModal").hidden = true; });
+  document.getElementById("installAppBtn").addEventListener("click", async ()=>{
+    if(deferredInstallPrompt){
+      try{
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        return;
+      }catch(e){}
+    }
+    document.getElementById("installHelpModal").hidden = false;
+  });
+  window.addEventListener("beforeinstallprompt", e=>{
+    e.preventDefault(); deferredInstallPrompt = e;
+    const btn = document.getElementById("installAppBtn");
+    if(btn) btn.classList.add("primary");
+  });
+  if("serviceWorker" in navigator && location.protocol === "https:"){
+    window.addEventListener("load", ()=>{ navigator.serviceWorker.register("./sw.js", {scope:"./"}).catch(()=>{}); });
+  }
+}
+
 function openTaskModal(id=null, presetDate=""){
   editingTaskId = id;
   document.getElementById("taskModalTitle").textContent = id ? "编辑日程 / 作业" : "新建日程 / 作业";
@@ -1661,6 +1750,7 @@ function bindUI(){
     reader.readAsText(f,"utf-8");
   });
   bindCourseImportUI();
+  bindPWAAndMobileUI();
   document.querySelectorAll(".modal-mask").forEach(mask=>{
     mask.addEventListener("click", e=>{ if(e.target === mask && mask.id !== "authModal") mask.hidden = true; });
   });

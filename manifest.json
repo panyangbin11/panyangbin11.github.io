@@ -1,0 +1,15 @@
+{
+  "name": "潘养斌的日程表 · 个人主页",
+  "short_name": "我的日程",
+  "description": "个人课表与日程规划工作台",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f5fb",
+  "theme_color": "#3b6ef6",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
