@@ -1063,7 +1063,21 @@ function renderTasks(){
   listEl.innerHTML = html;
 }
 
+let lastNativeWidgetJson = "";
+function syncToNativeWidget(){
+  try{
+    if(window.AndroidNative && typeof window.AndroidNative.syncWidgetData === "function"){
+      const payload = JSON.stringify({ term: ui.term, courses: data.courses || [], tasks: data.tasks || [] });
+      if(payload !== lastNativeWidgetJson){
+        lastNativeWidgetJson = payload;
+        window.AndroidNative.syncWidgetData(payload);
+      }
+    }
+  }catch(e){}
+}
+
 function renderAll(){
+  syncToNativeWidget();
   saveLocalCache(data);
   updateAuthUI();
   renderWeek();
