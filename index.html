@@ -239,6 +239,49 @@
     .btn{min-height:34px}
   }
   @media(max-width:760px){.app{padding:12px 10px}.hero-card{padding:16px 14px 10px;border-radius:18px}.brand h1{font-size:19px}.top-right{align-items:flex-start}.form-grid{grid-template-columns:1fr}.board-wrap{max-height:none}}
+
+  /* ===== 手机紧凑整周课表（参考原生课表 App） ===== */
+  .cw-bar{display:flex;align-items:center;gap:8px;padding:2px 2px 10px}
+  .cw-nav{width:30px;height:30px;border-radius:10px;border:1px solid var(--line-strong);background:#fff;color:#3b465e;font-size:17px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0}
+  .cw-nav:active{background:var(--accent-soft);border-color:var(--accent-border)}
+  .cw-range{flex:1;min-width:0;text-align:center;font-size:13.5px;font-weight:800;color:#2b3550;font-variant-numeric:tabular-nums;line-height:1.25}
+  .cw-range small{display:block;font-size:9.5px;font-weight:600;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cw-today{flex:0 0 auto;border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:6px 11px;font-size:12px;font-weight:800}
+  .cw-head{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));border-bottom:2px solid var(--line);background:rgba(250,251,254,.97);position:sticky;top:0;z-index:10}
+  .cw-corner{border-right:1px solid var(--line)}
+  .cw-dh{text-align:center;padding:7px 0 6px;border-right:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .cw-dh:last-child{border-right:0}
+  .cw-dh .wd{font-size:10.5px;font-weight:800;color:#5b6680;display:block;line-height:1.2}
+  .cw-dh .dd{display:inline-flex;min-width:23px;height:23px;padding:0 3px;border-radius:99px;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#2c364d;margin-top:3px;font-variant-numeric:tabular-nums}
+  .cw-dh.today .wd{color:var(--accent)}
+  .cw-dh.today .dd{background:var(--accent);color:#fff}
+  .cw-dh.weekend .wd{color:#a6b0c2}
+  .cw-body{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));position:relative}
+  .cw-axis{position:relative;background:#fbfcff;border-right:1px solid var(--line)}
+  .cw-p{position:absolute;left:1px;right:1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;pointer-events:none;z-index:2}
+  .cw-p .n{font-size:10px;font-weight:800;color:#7a859c;line-height:1}
+  .cw-p .t{font-size:7.4px;color:#a6b0c2;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .cw-p.occ .n{color:var(--accent)}
+  .cw-p.occ .t{color:#73809a;font-weight:700}
+  .cw-tick{position:absolute;left:1px;right:3px;transform:translateY(-50%);text-align:center;font-size:7.6px;color:#aab3c5;line-height:1;white-space:nowrap;pointer-events:none;z-index:1;font-variant-numeric:tabular-nums}
+  .cw-col{position:relative;border-right:1px solid #eef2f8;min-width:0}
+  .cw-col:last-child{border-right:0}
+  .cw-break{position:absolute;left:0;right:0;background:rgba(238,242,249,.72);pointer-events:none}
+  .cw-line{position:absolute;left:0;right:0;border-top:1px solid #f0f3f8;pointer-events:none}
+  .cw-line.ps{border-top-color:#e2e8f3}
+  .cw-block{position:absolute;left:2px;right:2px;width:auto;border-radius:7px;padding:3px 3px 2px 6px;overflow:hidden;z-index:3;border:1px solid rgba(0,0,0,.05);box-shadow:0 2px 6px rgba(26,35,56,.07);word-break:break-word;cursor:pointer}
+  .cw-block::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:currentColor}
+  .cw-block .b-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-size:9.3px;line-height:1.22;font-weight:800;letter-spacing:0;margin:0}
+  .cw-block .cw-room{display:block;margin-top:1px;font-size:7.8px;line-height:1.2;opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cw-block.lane-half{padding-left:5px}
+  .cw-block.lane-half .b-name{font-size:8.4px;line-height:1.18;-webkit-line-clamp:6}
+  .cw-now{position:absolute;left:0;right:0;border-top:1.5px solid #f43f5e;z-index:6;pointer-events:none}
+  .cw-now::before{content:"";position:absolute;left:-3px;top:-4px;width:7px;height:7px;border-radius:50%;background:#f43f5e}
+  .cw-empty{position:absolute;left:30px;right:0;top:46px;text-align:center;font-size:11.5px;color:#9aa5b8;line-height:1.8;pointer-events:none;padding:0 16px}
+  @media(max-width:820px){
+    body.cw-open #boardWrap{max-height:calc(100dvh - 244px);min-height:380px;border-radius:14px}
+    #board.cw-mode{min-width:0!important}
+  }
   @media print{
     @page{size:A3 landscape;margin:8mm}
     body{background:#fff}.app{max-width:none;padding:0}.top-actions,.nav-tabs,.toolbar,.note-bar textarea,.modal-mask,.toast{display:none!important}
@@ -311,7 +354,7 @@
     </div>
 
     <div class="mobile-day-bar" id="mobileDayBar">
-      <button data-md="today" class="md-today-btn">📍 今天</button><button data-md="0">全周</button><button data-md="1">周一</button><button data-md="2">周二</button><button data-md="3">周三</button><button data-md="4">周四</button><button data-md="5">周五</button><button data-md="6">周六</button><button data-md="7">周日</button>
+      <button data-md="today" class="md-today-btn">📍 今天</button><button data-md="0">🗓 整周</button><button data-md="1">周一</button><button data-md="2">周二</button><button data-md="3">周三</button><button data-md="4">周四</button><button data-md="5">周五</button><button data-md="6">周六</button><button data-md="7">周日</button>
     </div>
 
     <main class="board-wrap" id="boardWrap">
@@ -709,6 +752,13 @@ const ui = {
   publicEdit: false
 };
 let data = initialOfflineData();
+// 手机端首次进入新版时默认展示紧凑整周课表（仅一次，之后尊重用户选择）
+try{
+  if(window.innerWidth <= 820 && !localStorage.getItem("zju_mweek_intro_v1")){
+    ui.dayView = 0;
+    localStorage.setItem("zju_mweek_intro_v1","1");
+  }
+}catch(e){}
 let needSeed = false;
 let editingTarget = null;
 let editingTaskId = null;
@@ -858,6 +908,187 @@ function activeDays(){
   const d = Number(ui.dayView);
   return (d >= 1 && d <= 7) ? [d] : [1,2,3,4,5,6,7];
 }
+
+// ===== 手机紧凑整周视图 =====
+let compactGeom = null;
+let cwScrollKey = "";
+function isCompactWeek(){
+  try{
+    if(Number(ui.dayView) !== 0) return false;
+    return window.matchMedia ? window.matchMedia("(max-width:820px)").matches : window.innerWidth <= 820;
+  }catch(e){ return Number(ui.dayView) === 0 && window.innerWidth <= 820; }
+}
+function compactEventVisible(ev, day){
+  if(!ev || ev.day !== day) return false;
+  const ts = sessionTerms(ev);
+  if(!ts.includes(ui.term)) return false;
+  if(ui.parity !== "all" && ev.weeks && ev.weeks !== "all" && ev.weeks !== ui.parity) return false;
+  return true;
+}
+function cwLaneStyle(weeks){
+  if(ui.parity !== "all") return "left:2px;right:2px;width:auto;";
+  if(weeks === "odd") return "left:2px;width:calc(50% - 3.5px);right:auto;";
+  if(weeks === "even") return "left:calc(50% + 1.5px);width:calc(50% - 3.5px);right:auto;";
+  return "left:2px;right:2px;width:auto;";
+}
+function buildCompactWeek(monday, todayS){
+  const days = [1,2,3,4,5,6,7];
+  const courseItems = [], eventItems = [];
+  let lo = 8*60, hi = 21*60+15, lastEnd = 0, todayEnd = -1;
+  const touch = (s,e,isToday)=>{
+    const sm = timeToMin(s), em = timeToMin(e);
+    if(em > sm){
+      lo = Math.min(lo, sm-20); hi = Math.max(hi, em+20); lastEnd = Math.max(lastEnd, em);
+      if(isToday) todayEnd = Math.max(todayEnd, em);
+    }
+  };
+  days.forEach(day=>{
+    const isToday = toDateStr(addDays(monday, day-1)) === todayS;
+    (data.courses||[]).forEach(c=>(c.sessions||[]).forEach(s=>{
+      if(!sessionVisibleForDay(s, day)) return;
+      courseItems.push({c, s, day});
+      touch(s.start, s.end, isToday);
+    }));
+    (data.events||[]).forEach(ev=>{
+      if(!compactEventVisible(ev, day)) return;
+      eventItems.push({ev, day});
+      touch(ev.start, ev.end, isToday);
+    });
+  });
+  lo = Math.max(START_MIN, Math.floor(lo/30)*30);
+  hi = Math.min(END_MIN, Math.ceil(hi/30)*30);
+  if(hi <= lo + 60) hi = Math.min(END_MIN, lo + 600);
+  const scale = 1.12;
+  compactGeom = {start:lo, end:hi, scale, lastEnd:lastEnd || hi, todayEnd};
+  const y = m => (m - lo) * scale;
+  const H = (hi - lo) * scale;
+  const nowMin = new Date().getHours()*60 + new Date().getMinutes();
+
+  const sun = addDays(monday, 6);
+  const rangeLabel = `${monday.getFullYear()}/${monday.getMonth()+1}/${monday.getDate()} – ${sun.getMonth()+1}/${sun.getDate()}`;
+  const parityTxt = ui.parity === "odd" ? "仅单周" : ui.parity === "even" ? "仅双周" : "全部周次";
+  let html = `<div class="cw-bar">
+    <button type="button" class="cw-nav" data-mweek="prev" aria-label="上一周">‹</button>
+    <div class="cw-range">${rangeLabel}<small>${parityTxt} · 点课程看详情 · 左单右双</small></div>
+    <button type="button" class="cw-today" data-mweek="today">本周</button>
+    <button type="button" class="cw-nav" data-mweek="next" aria-label="下一周">›</button>
+  </div>`;
+
+  html += `<div class="cw-head"><div class="cw-corner"></div>`;
+  days.forEach(d=>{
+    const dObj = addDays(monday, d-1);
+    const isToday = toDateStr(dObj) === todayS;
+    const dd = dObj.getDate() === 1 ? `${dObj.getMonth()+1}/${dObj.getDate()}` : dObj.getDate();
+    html += `<div class="cw-dh ${isToday?'today':''} ${d>=6?'weekend':''}" data-mday="${d}">
+      <span class="wd">${DAYS[d-1]}</span><span class="dd">${dd}</span></div>`;
+  });
+  html += `</div><div class="cw-body">`;
+
+  html += `<div class="cw-axis" style="height:${H}px">`;
+  const occupied = new Set();
+  courseItems.forEach(({s})=>{
+    const sm = timeToMin(s.start), em = timeToMin(s.end);
+    Object.keys(PERIOD_START).forEach(p=>{
+      p = Number(p);
+      if(sm < PERIOD_END[p] && em > PERIOD_START[p]) occupied.add(p);
+    });
+  });
+  Object.keys(PERIOD_START).map(Number).sort((a,b)=>a-b).forEach(p=>{
+    const ps = PERIOD_START[p], pe = PERIOD_END[p];
+    if(pe <= lo || ps >= hi) return;
+    const cs = Math.max(ps, lo), ce = Math.min(pe, hi);
+    if(y(ce) - y(cs) < 14) return;
+    html += `<div class="cw-p ${occupied.has(p)?'occ':''}" style="top:${y(cs)}px;height:${y(ce)-y(cs)}px">
+      <span class="n">${p}</span><span class="t">${minToTime(ps)}</span>${(y(ce)-y(cs) >= 42 ? `<span class="t">${minToTime(pe)}</span>` : "")}
+    </div>`;
+  });
+  for(let m = lo; m <= hi; m += 30){
+    const inPeriod = Object.keys(PERIOD_START).some(p=>{
+      p = Number(p);
+      return m >= PERIOD_START[p] && m < PERIOD_END[p];
+    });
+    if(!inPeriod){
+      html += `<div class="cw-tick" style="top:${y(m)}px">${minToTime(m)}</div>`;
+    }
+  }
+  html += `</div>`;
+
+  const breakGaps = [];
+  Object.keys(PERIOD_START).map(Number).sort((a,b)=>a-b).forEach(p=>{
+    const ns = PERIOD_START[p+1];
+    if(ns == null) return;
+    const e = PERIOD_END[p];
+    if(ns > e && ns > lo && e < hi) breakGaps.push({start:Math.max(e,lo), end:Math.min(ns,hi)});
+  });
+
+  const canEd = canEditNow();
+  days.forEach(day=>{
+    html += `<div class="cw-col day-col ${canEd?'editable':''}" data-day="${day}" style="height:${H}px">`;
+    breakGaps.forEach(g=>{
+      html += `<div class="cw-break" style="top:${y(g.start)}px;height:${Math.max(2,y(g.end)-y(g.start))}px"></div>`;
+    });
+    for(let m = lo; m <= hi; m += 30){
+      const ps = Object.values(PERIOD_START).includes(m);
+      html += `<div class="cw-line ${ps?'ps':''}" style="top:${y(m)}px"></div>`;
+    }
+
+    courseItems.filter(it=>it.day===day).forEach(({c,s})=>{
+      const sm = Math.max(lo, timeToMin(s.start));
+      const em = Math.min(hi, timeToMin(s.end));
+      if(em <= sm) return;
+      const h = Math.max(18, y(em)-y(sm)-2);
+      const half = s.weeks === "odd" || s.weeks === "even";
+      const room = (h >= 44 && s.room) ? `<span class="cw-room">${escapeHtml(s.room)}</span>` : "";
+      html += `<div class="block cw-block c-${c.color} ${half?'lane-half':''}" data-kind="course" data-cid="${c.id}" data-sid="${s.id}" style="${cwLaneStyle(s.weeks)}top:${y(sm)+1}px;height:${h}px">
+        <span class="b-name">${escapeHtml(c.name)}</span>${room}
+      </div>`;
+    });
+
+    eventItems.filter(it=>it.day===day).forEach(({ev})=>{
+      const sm = Math.max(lo, timeToMin(ev.start));
+      const em = Math.min(hi, timeToMin(ev.end));
+      if(em <= sm) return;
+      const h = Math.max(18, y(em)-y(sm)-2);
+      const half = ev.weeks === "odd" || ev.weeks === "even";
+      const sub = (h >= 44 && ev.location) ? `<span class="cw-room">📍${escapeHtml(ev.location)}</span>` : "";
+      html += `<div class="block cw-block e-${ev.color||'amber'} ${half?'lane-half':''}" data-kind="event" data-eid="${ev.id}" style="${cwLaneStyle(ev.weeks)}top:${y(sm)+1}px;height:${h}px">
+        <span class="b-name">${escapeHtml(ev.title)}</span>${sub}
+      </div>`;
+    });
+
+    const colDate = toDateStr(addDays(monday, day-1));
+    if(colDate === todayS && nowMin >= lo && nowMin <= hi){
+      html += `<div class="cw-now" style="top:${y(nowMin)}px"></div>`;
+    }
+    html += `</div>`;
+  });
+
+  if(!courseItems.length && !eventItems.length){
+    html += `<div class="cw-empty">当前学期 / 周次筛选下没有安排<br>可切换上方「单周 / 双周 / 全部」或学期查看</div>`;
+  }
+  html += `</div>`;
+  return html;
+}
+function scheduleCompactScroll(){
+  const wrap = document.getElementById("boardWrap");
+  const key = [ui.weekStart, ui.term, ui.parity, ui.dayView].join("|");
+  if(cwScrollKey === key) return;
+  cwScrollKey = key;
+  requestAnimationFrame(()=>{
+    try{
+      wrap.scrollLeft = 0;
+      const now = new Date();
+      const nm = now.getHours()*60 + now.getMinutes();
+      const g = compactGeom;
+      const inSession = g && g.todayEnd > 0 && nm >= g.start && nm <= g.todayEnd + 45;
+      if(g && ui.weekStart === getMondayOfWeek(now) && inSession){
+        wrap.scrollTop = Math.max(0, (nm-g.start)*g.scale - 90);
+      }else{
+        wrap.scrollTop = 0;
+      }
+    }catch(e){}
+  });
+}
 function sessionTerms(session){
   return Array.isArray(session && session.terms) && session.terms.length ? session.terms : inferCurrentTerms();
 }
@@ -876,6 +1107,18 @@ function renderWeek(){
 
   const board = document.getElementById("board");
   board.classList.toggle("single-day", days.length === 1);
+
+  if(days.length === 7 && isCompactWeek()){
+    document.body.classList.add("cw-open");
+    board.classList.add("cw-mode");
+    board.innerHTML = buildCompactWeek(monday, todayS);
+    document.getElementById("notesInput").value = (data.notes && data.notes[ui.term]) || "";
+    scheduleCompactScroll();
+    return;
+  }
+  document.body.classList.remove("cw-open");
+  board.classList.remove("cw-mode");
+
   const colsTemplate = `var(--time-col) repeat(${days.length}, minmax(${days.length===1?260:125}px, 1fr))`;
 
   const occupiedPeriods = new Set();
@@ -2058,6 +2301,13 @@ function bindPWAAndMobileUI(){
     savePrefs(); renderAll();
     try{ document.getElementById("boardWrap").scrollLeft = 0; }catch(e){}
   });
+  let cwResizeTimer = null;
+  const onCwResize = ()=>{
+    clearTimeout(cwResizeTimer);
+    cwResizeTimer = setTimeout(()=>{ try{ if(ui.page === "week"){ cwScrollKey = ""; renderWeek(); } }catch(e){} }, 220);
+  };
+  window.addEventListener("resize", onCwResize);
+  if(window.matchMedia){ try{ window.matchMedia("(max-width:820px)").addEventListener("change", onCwResize); }catch(e){} }
   document.getElementById("closeInstallHelpBtn").addEventListener("click", ()=>{ document.getElementById("installHelpModal").hidden = true; });
   document.getElementById("copySiteUrlBtn").addEventListener("click", async ()=>{
     const url = location.protocol === "file:" ? "https://panyangbin11.github.io/" : (location.origin + location.pathname);
@@ -2162,6 +2412,25 @@ function bindUI(){
   document.getElementById("weekStart").addEventListener("change", e=>{ ui.weekStart = e.target.value; savePrefs(); renderWeek(); });
 
   document.getElementById("board").addEventListener("click", e=>{
+    const wkBtn = e.target.closest("[data-mweek]");
+    if(wkBtn){
+      const act = wkBtn.dataset.mweek;
+      if(act === "prev" || act === "next"){
+        const base = parseDate(ui.weekStart) || new Date();
+        ui.weekStart = toDateStr(addDays(base, act === "next" ? 7 : -7));
+      }else{
+        ui.weekStart = getMondayOfWeek(new Date());
+      }
+      cwScrollKey = "";
+      savePrefs(); renderAll();
+      return;
+    }
+    const dayHead = e.target.closest("[data-mday]");
+    if(dayHead){
+      ui.dayView = Number(dayHead.dataset.mday);
+      savePrefs(); renderAll();
+      return;
+    }
     const block = e.target.closest(".block");
     if(block){
       openDetailModal(block.dataset);
@@ -2171,9 +2440,16 @@ function bindUI(){
     const col = e.target.closest(".day-col");
     if(col){
       const rect = col.getBoundingClientRect();
-      const localY = e.clientY - rect.top - TOP_PAD;
-      let min = START_MIN + Math.round(localY / (SLOT_PX/2)) * 15;
-      min = Math.max(START_MIN, Math.min(END_MIN - 15, min));
+      let min;
+      if(board.classList.contains("cw-mode") && compactGeom){
+        const localY = e.clientY - rect.top;
+        min = compactGeom.start + Math.round(localY/(compactGeom.scale/2))*15;
+        min = Math.max(compactGeom.start, Math.min(compactGeom.end - 15, min));
+      }else{
+        const localY = e.clientY - rect.top - TOP_PAD;
+        min = START_MIN + Math.round(localY / (SLOT_PX/2)) * 15;
+        min = Math.max(START_MIN, Math.min(END_MIN - 15, min));
+      }
       const end = Math.min(END_MIN, min + 60);
       openItemModal("event", null, {day:Number(col.dataset.day), start:minToTime(min), end:minToTime(end)});
     }
